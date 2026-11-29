@@ -41,8 +41,9 @@ pub fn level_sizes(w: u32, h: u32) -> Vec<(u32, u32)> {
 /// The longest side of the light sources' image (see [`light_size`]).
 pub const LIGHT_SIDE: u32 = 2048;
 
-/// Size of the light sources' image ([`crate::flare::image`]) for a `w` × `h` image: the
-/// image's own size up to [`LIGHT_SIDE`] on the long side (preview and exports alike).
+/// Size of the light sources' image ([`crate::flare::image`]) for a `w` × `h` preview: the
+/// image's own size up to [`LIGHT_SIDE`] on the long side (exports evaluate the lights at
+/// every pixel, [`Glow::with_exact_lights`]).
 pub fn light_size(w: u32, h: u32) -> (u32, u32) {
     let k = (LIGHT_SIDE as f64 / w.max(h).max(1) as f64).min(1.0);
     (((w as f64 * k).round() as u32).max(1), ((h as f64 * k).round() as u32).max(1))
@@ -737,7 +738,9 @@ pub fn finish_export(mut lin: Vec<[f32; 4]>, w: u32, h: u32, doc: &crate::doc::D
     if !crate::flare::any(doc) {
         return (finish(&lin, w, h, post), note);
     }
-    let glow = Glow::new(&lin, w, h, post).with_lights(doc, w, h);
+    // The lights at every pixel: sharp at any export size (the preview's light image stops
+    // at `LIGHT_SIDE`).
+    let glow = Glow::new(&lin, w, h, post).with_exact_lights(doc, w, h);
     let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
     let out = apply_region(&lin, [0, 0, w, h], [0, 0, w, h], w, h, &glow, post);
     (out.iter().flat_map(|c| [q(c[0]), q(c[1]), q(c[2]), q(c[3])]).collect(), note)

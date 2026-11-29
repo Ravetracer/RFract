@@ -4,6 +4,12 @@ User-visible changes per version. Versions are MAJOR.FEATURE.FIX (see AGENT.md).
 
 ## [Unreleased]
 
+### Changed
+
+- Exports above 2048 pixels (4K, 8K, animation frames): the glows and lens flares of light
+  sources are computed at every pixel, as on posters (before, they were scaled up from a
+  2048-pixel image and looked soft).
+
 ## [1.0.1] - 2026-11-29
 
 ### Changed

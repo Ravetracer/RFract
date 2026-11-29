@@ -76,8 +76,8 @@ Open points of the earlier stages (their notes below stay for the details).
 - [x] Light sources, part 3: 3D objects lit by the document lights (plane = ground through
       the object, one image height = its diameter), projection/drag/occlusion for terrains
       and objects (`flare::View3d`, `visibility`), falloff (`reach`), ghost list editor.
-      Posters evaluate the lights at every pixel (`flare::Lights`, `Glow::with_exact_lights`);
-      single images above 2048 px still scale a 2048-px light image (`post::LIGHT_SIDE`).
+      Exports and posters evaluate the lights at every pixel (`flare::Lights`,
+      `Glow::with_exact_lights`); only the preview uses the light image (`post::LIGHT_SIDE`).
 - [x] Location bookmarks: `doc.bookmarks` (name + view, saved in the document, skipped by
       keyframe blending), *View › Bookmarks* window with thumbnails (explore renderer),
       Ctrl+B, `rfr-cli render --bookmark`.
