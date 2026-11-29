@@ -4,6 +4,11 @@ User-visible changes per version. Versions are MAJOR.FEATURE.FIX (see AGENT.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- The manual in the help window no longer crashes the app on chapters with non-ASCII
+  characters next to inline markup (*Formulas* and others).
+
 ## [1.2.0] - 2026-11-29
 
 ### Added

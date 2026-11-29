@@ -380,7 +380,8 @@ fn inline(ui: &mut Ui, text: &str) {
             job.append(label, 0.0, fmt(&body, theme::ACCENT, italic));
             rest = r2;
         } else {
-            let end = rest[1..].find(['*', '`', '<', '[']).map_or(rest.len(), |k| k + 1);
+            let first = rest.chars().next().map_or(1, char::len_utf8);
+            let end = rest[first..].find(['*', '`', '<', '[']).map_or(rest.len(), |k| k + first);
             job.append(&rest[..end], 0.0, plain(bold, italic));
             rest = &rest[end..];
         }
@@ -432,5 +433,17 @@ mod tests {
         }
         assert_eq!(list_marker("12. Twelve"), Some(("12.".into(), "Twelve")));
         assert_eq!(strip_inline("**a** `b` <kbd>F1</kbd>"), "a b F1");
+    }
+
+    /// Every chapter draws without a panic (inline markup next to non-ASCII text).
+    #[test]
+    fn every_chapter_renders() {
+        let ctx = egui::Context::default();
+        let mut manual = Manual::default();
+        for i in 0..CHAPTERS.len() {
+            manual.chapter = i;
+            ctx.run_ui(egui::RawInput::default(), |ui| manual.show(ui)).textures_delta.clear();
+        }
+        ctx.run_ui(egui::RawInput::default(), |ui| inline(ui, "**ä** `x`→ *é* [ü](x)ö")).textures_delta.clear();
     }
 }
