@@ -358,7 +358,12 @@ impl Display {
                 let _ = writeln!(e, "\x1b[2K{l}");
             }
             self.lines = out.len();
-        } else if self.last_plain.is_none_or(|t| t.elapsed() > Duration::from_secs(5)) || s.finished {
+        } else if s.finished {
+            // The end: what every client did.
+            for l in &out {
+                eprintln!("{l}");
+            }
+        } else if self.last_plain.is_none_or(|t| t.elapsed() > Duration::from_secs(5)) {
             self.last_plain = Some(Instant::now());
             eprintln!("{}", out[0]);
         }

@@ -200,6 +200,9 @@ rfr-cli net-render zoom.rfr --client 192.168.1.20 --key secret
 `net-render` renders the animation when the document has one (`--still`: the image), with
 the options of `animate`; `--clients` picks clients by name (default: all found within
 `--wait` seconds), `--client` adds one by address, `--local` renders on this computer too.
+At the end it lists what every client rendered and how fast. When `net-clients` finds no
+clients although they run, a firewall or the network drops the announcements: `--client`
+with the client's address still works (the server connects to TCP port 47821).
 
 !!! note
     The clients use UDP port 47820 for the announcements and TCP port 47821 for the

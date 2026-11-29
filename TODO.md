@@ -42,9 +42,10 @@ Totals of the 14 original cases: 19.97 s → 12.18 s (−39 %).
       first (`Unit::Maxima`); files: images by absolute path, user formula files by their
       folder path (client sets its formula folder per job). App window, CLI `client`,
       `net-render`, `net-clients`; loopback test.
-- [x] Stage 11 exit: an animation and a poster rendered on a render client in a separate
-      process (`rfr-cli client` + `net-render`, poster tiles and deep-zoom frames identical to
-      local renders); a second computer was not available.
+- [x] Stage 11 exit: an animation and a poster across two machines (laptop with GPU + a
+      second computer by `--client`, since its UDP announcements did not arrive): the 12000 ×
+      6750 poster identical to the local render (MAE 0), deep-zoom frames within sampling
+      noise.
 - [x] Lua scripting (from RWildFire): `rfr-script` (mlua 5.4; the document as a Lua table via
       serde, read back as `Document`; `rfr` module: document, layer, copy, load, save, render,
       animate (through `batch::run_job`), queue, formulas, params, zoom, pan, add_keyframe,

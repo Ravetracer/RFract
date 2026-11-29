@@ -4,6 +4,11 @@ User-visible changes per version. Versions are MAJOR.FEATURE.FIX (see AGENT.md).
 
 ## [Unreleased]
 
+### Changed
+
+- `rfr-cli net-render` lists at the end how many frames or tiles every client rendered and
+  how fast; clients given by address (`--client`) show their own name and graphics card.
+
 ## [1.0.0] - 2026-11-29
 
 ### Changed

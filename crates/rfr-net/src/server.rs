@@ -557,10 +557,17 @@ fn session(
     let (m, _) = recv(&mut s).map_err(|_| Retry("busy or not answering".into()))?;
     // A piece reports only between frames: a deep frame may take long.
     retry(s.set_read_timeout(Some(Duration::from_secs(4 * 3600))))?;
-    let Msg::Welcome { version, nonce, key: needs_key, .. } = m else { return Err(Retry("unexpected message".into())) };
+    let Msg::Welcome { version, nonce, key: needs_key, name, specs, .. } = m else { return Err(Retry("unexpected message".into())) };
     if version != crate::version() {
         return Err(Fatal(format!("version {version} (needs {})", crate::version())));
     }
+    // Clients given by address are known by their own name and specs from here on.
+    set_client(shared, i, |c| {
+        if c.name.parse::<std::net::IpAddr>().is_ok() || c.name.parse::<SocketAddr>().is_ok() {
+            c.name = format!("{name} ({})", t.addr.ip());
+        }
+        c.specs = specs;
+    });
     let auth = match (needs_key, key) {
         (true, Some(k)) => Some(crate::proto::auth(&nonce, k)),
         (true, None) => return Err(Fatal("needs a key (--key)".into())),
