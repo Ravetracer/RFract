@@ -4,6 +4,8 @@ User-visible changes per version. Versions are MAJOR.FEATURE.FIX (see AGENT.md).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-11-29
+
 ### Added
 
 - Formulas whose `global:` section fills arrays as large as the image (or larger than 4096
