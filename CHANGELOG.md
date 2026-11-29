@@ -4,6 +4,8 @@ User-visible changes per version. Versions are MAJOR.FEATURE.FIX (see AGENT.md).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-29
+
 ### Added
 
 - 86 formulas from Gnofract 4D (BSD license): 48 fractal formulas (*Gnofract 4D* in the
