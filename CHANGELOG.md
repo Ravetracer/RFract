@@ -4,6 +4,8 @@ User-visible changes per version. Versions are MAJOR.FEATURE.FIX (see AGENT.md).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-11-29
+
 ### Changed
 
 - `rfr-cli net-render` lists at the end how many frames or tiles every client rendered and
