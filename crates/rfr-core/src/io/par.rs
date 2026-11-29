@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use super::ImportedImage;
-use crate::doc::{Coloring, Document, InsideMethod, Layer, OutsideMethod, Transfer};
+use crate::doc::{Coloring, DensityMode, Document, InsideMethod, Layer, LayerKind, OutsideMethod, Transfer};
 use crate::formula::ProgramKind;
 use crate::formula::ir::Func;
 use crate::formula::library::{Library, library};
@@ -206,6 +206,15 @@ fn type_formula(lib: &Library, t: &str) -> Option<(String, bool)> {
         "magnet2m" => ("rfract:Magnet2".into(), false),
         "magnet2j" => ("rfract:Magnet2".into(), true),
         "newton" | "newtbasin" => ("rfract:Newton".into(), false),
+        // Orbit types: RFract's attractors as density layers.
+        "icons" | "icons3d" => ("rfract-attractor:SymmetricIcon".into(), false),
+        "latoocarfian" => ("rfract-attractor:Latoocarfian".into(), false),
+        "martin" => ("rfract-attractor:Martin".into(), false),
+        "chip" => ("rfract-attractor:Chip".into(), false),
+        "quadruptwo" => ("rfract-attractor:Quadruptwo".into(), false),
+        "threeply" => ("rfract-attractor:Threeply".into(), false),
+        "hopalong" => ("rfract-attractor:Hopalong".into(), false),
+        "gingerbreadman" => ("rfract-attractor:Gingerbreadman".into(), false),
         other if lib.get(&format!("fractint:{other}")).is_some() => (format!("fractint:{other}"), false),
         _ => return None,
     })
@@ -292,6 +301,22 @@ fn convert(lib: &Library, name: &str, items: &[(String, String)], dir: Option<&P
                     params.insert("power".into(), ParamValue::Int(pc(0)[0].round().max(2.0) as i64));
                 }
             }
+            if id.starts_with("rfract-attractor:")
+                && let Some(prog) = &program
+            {
+                // FractInt's parameters in order (a, b, c, d; λ, α, β, γ, ω, degree), functions
+                // as above.
+                for (q, v) in prog.params.iter().filter(|q| q.kind != ParamKind::Func).zip(&p) {
+                    let value = if q.kind == ParamKind::Int { ParamValue::Int(v.round() as i64) } else { ParamValue::Float(*v) };
+                    params.insert(q.name.clone(), value);
+                }
+                l.kind = LayerKind::Density;
+                l.density.mode = DensityMode::Attractor;
+                notes.push("The orbit is drawn as a density layer: many orbits counted per pixel (FractInt draws one).".into());
+                if t.eq_ignore_ascii_case("icons3d") {
+                    notes.push("The 3D view of the icon is shown flat.".into());
+                }
+            }
             if julia {
                 l.julia = true;
                 l.seed = pc(0);
@@ -360,7 +385,9 @@ fn convert(lib: &Library, name: &str, items: &[(String, String)], dir: Option<&P
         },
         None => default_gradient(),
     };
-    let base = Coloring { gradient: gradient.clone(), transfer: Transfer::Linear, density: 1.0 / 256.0, offset: 0.0, ..Coloring::default() };
+    // The cellular type escapes after state + 1 iterations: palette entry = state.
+    let offset = if l.formula == "fractint:cellular" { -1.0 / 256.0 } else { 0.0 };
+    let base = Coloring { gradient: gradient.clone(), transfer: Transfer::Linear, density: 1.0 / 256.0, offset, ..Coloring::default() };
     l.outside = base.clone();
     l.outside_method = OutsideMethod::Iterations;
     let outside = get(items, "outside").unwrap_or("iter").to_ascii_lowercase();

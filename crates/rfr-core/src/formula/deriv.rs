@@ -201,6 +201,7 @@ fn for_children(e: &mut Expr, f: &mut dyn FnMut(&mut Expr)) {
         | Kind::PowI(a, _)
         | Kind::CallParam(_, a)
         | Kind::RandomInt(a)
+        | Kind::Srand(a)
         | Kind::Index(_, a)
         | Kind::Deriv(a, _) => f(a),
         Kind::Call(_, args) | Kind::ColorOp(_, args) => args.iter_mut().for_each(f),
@@ -227,6 +228,7 @@ pub(crate) fn for_children_ref(e: &Expr, f: &mut dyn FnMut(&Expr)) {
         | Kind::PowI(a, _)
         | Kind::CallParam(_, a)
         | Kind::RandomInt(a)
+        | Kind::Srand(a)
         | Kind::Index(_, a)
         | Kind::Deriv(a, _) => f(a),
         Kind::Call(_, args) | Kind::ColorOp(_, args) => args.iter().for_each(f),
@@ -428,7 +430,7 @@ impl D<'_> {
         match &e.kind {
             Kind::Local(i) if *i == self.v => num(ty, 1.0),
             Kind::Bool(_) | Kind::Int(_) | Kind::Real(_) | Kind::Local(_) | Kind::Param(_) | Kind::Sys(_) => zero(ty),
-            Kind::RandomInt(_) | Kind::ColorOp(..) | Kind::MergeParam(..) | Kind::Index(..) => zero(ty),
+            Kind::RandomInt(_) | Kind::Srand(_) | Kind::ColorOp(..) | Kind::MergeParam(..) | Kind::Index(..) => zero(ty),
             Kind::Cmp(..) | Kind::And(..) | Kind::Or(..) | Kind::Not(_) => zero(ty),
             Kind::Complex(a, b) => {
                 let (da, db) = (self.d(a), self.d(b));

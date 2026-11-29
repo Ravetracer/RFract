@@ -158,6 +158,13 @@ fn rnd_step(s: ptr<private, u32>) -> f32 {
     return f32(v >> 8u) / 8388608.0 - 1.0;
 }
 
+// srand(seed): restarts the generator from the seed and takes its first step
+// (rfr_core::formula::cpu Kind::Srand, SRAND_TAG).
+fn rnd_seed(s: ptr<private, u32>, seed: u32) -> f32 {
+    *s = hash(seed ^ 0x5EED0001u);
+    return rnd_step(s);
+}
+
 fn transfer(kind: u32, v: f32) -> f32 {
     switch kind {
         case 1u: { return sqrt(max(v, 0.0)); }
@@ -321,6 +328,38 @@ fn k_image_color(slot: u32, z: Cx) -> vec4<f32> {
     let top = mix(k_img_px(off, w, xa, ya), k_img_px(off, w, xb, ya), x - x0);
     let bottom = mix(k_img_px(off, w, xa, yb), k_img_px(off, w, xb, yb), x - x0);
     return mix(top, bottom, y - y0);
+}
+
+// Values of a global section that ran once per image (rfr_core::formula::cpu::Globals,
+// rfr_gpu::renderer::pack_globals): word of element `i` (clamped) of global `g` of the program
+// in image slot `slot`, `n` words per element.
+fn g_word(slot: u32, g: u32, i: i32, n: u32) -> u32 {
+    let base = images[slot * 4u + 2u];
+    let len = images[base + g * 2u + 1u];
+    let k = u32(clamp(i, 0, max(i32(len) - 1, 0)));
+    return base + images[base + g * 2u] + k * n;
+}
+
+fn g_bool(slot: u32, g: u32, i: i32) -> bool {
+    return images[g_word(slot, g, i, 1u)] != 0u;
+}
+
+fn g_int(slot: u32, g: u32, i: i32) -> i32 {
+    return bitcast<i32>(images[g_word(slot, g, i, 1u)]);
+}
+
+fn g_real(slot: u32, g: u32, i: i32) -> f32 {
+    return bitcast<f32>(images[g_word(slot, g, i, 1u)]);
+}
+
+fn g_cx(slot: u32, g: u32, i: i32) -> vec2<f32> {
+    let w = g_word(slot, g, i, 2u);
+    return vec2<f32>(bitcast<f32>(images[w]), bitcast<f32>(images[w + 1u]));
+}
+
+fn g_color(slot: u32, g: u32, i: i32) -> vec4<f32> {
+    let w = g_word(slot, g, i, 4u);
+    return vec4<f32>(bitcast<f32>(images[w]), bitcast<f32>(images[w + 1u]), bitcast<f32>(images[w + 2u]), bitcast<f32>(images[w + 3u]));
 }
 
 // image.getWidth(), getHeight(): the file's size (0: no image).

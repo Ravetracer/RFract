@@ -324,7 +324,7 @@ fn kind_name(k: &Kind) -> &'static str {
     match k {
         Kind::Cmp(..) => "comparison",
         Kind::Call(..) => "function",
-        Kind::RandomInt(..) => "random",
+        Kind::RandomInt(..) | Kind::Srand(..) => "random",
         Kind::ColorOp(..) | Kind::MergeParam(..) => "color",
         Kind::Index(..) => "array",
         Kind::And(..) | Kind::Or(..) | Kind::Not(..) => "logic",

@@ -31,6 +31,8 @@ struct Ck<'a> {
     /// FractInt slots (p1…, fn1…) to parameter indexes.
     classic: HashMap<String, usize>,
     has_julia: bool,
+    /// Parameters read as values (they stay values when a call uses them as functions).
+    value_params: std::collections::HashSet<usize>,
     transcendental: bool,
     /// Arrays: element slot and the slots of their dimension sizes.
     arrays: HashMap<String, (usize, Vec<usize>)>,
@@ -60,6 +62,10 @@ struct Ck<'a> {
     site: usize,
     /// The formula's own functions as the methods of a class without objects.
     formula_class: Option<Arc<ast::ClassAst>>,
+    /// Checking a `global:` section that runs once per image (arrays may be image-sized).
+    global_mode: bool,
+    /// Its arrays: slot and size per dimension.
+    global_arrays: Vec<(usize, Vec<Expr>)>,
 }
 
 /// Classes for checking formulas that use objects: the class lookup (case-insensitive name)
@@ -224,15 +230,32 @@ impl<'a> Ck<'a> {
                 _ => false,
             }
         }
-        if dims.iter().any(uses_screen) {
+        if self.global_mode {
+            // Sized when the section runs (image size, parameters, constants); the other
+            // sections read the values it leaves.
+            let mut sizes = Vec::new();
+            for d in dims {
+                let e = self.expr(d, line)?;
+                let e = conv(self.numeric(e), Ty::Int);
+                if reads_local(&e) {
+                    return err(line, format!("the size of the global array '{name}' must come from the image size, parameters and constants"));
+                }
+                sizes.push(e);
+            }
+            if sizes.is_empty() {
+                return err(line, format!("the global array '{name}' needs a size"));
+            }
+        }
+        if dims.iter().any(uses_screen) && !self.global_mode {
             return err(line, format!("the image-sized array '{name}' is not supported (arrays are kept per sample, not per image)"));
         }
         let sizes: Option<Vec<f64>> = dims.iter().map(|d| self.const_eval(d)).collect();
         let cap = match sizes {
+            _ if self.global_mode => 1,
             Some(v) if !v.is_empty() => {
                 let n = v.iter().map(|x| x.max(1.0)).product::<f64>();
                 if n > ARRAY_MAX as f64 {
-                    return err(line, format!("the array '{name}' has {n} elements; at most {ARRAY_MAX} are supported"));
+                    return err(line, format!("the array '{name}' has {n} elements; at most {ARRAY_MAX} are supported outside a global section"));
                 }
                 (n as usize).max(1)
             }
@@ -259,6 +282,17 @@ impl<'a> Ck<'a> {
                 None => Expr { ty: Ty::Int, kind: Kind::Int(0) },
             };
             out.push(Stmt::Assign(i, v));
+        }
+        if self.global_mode {
+            let mut sizes = Vec::new();
+            for &d in &dim_slots {
+                // The dimension statements just pushed hold the size expressions.
+                if let Some(Stmt::Assign(_, e)) = out.iter().rev().find(|s| matches!(s, Stmt::Assign(i, _) if *i == d)) {
+                    sizes.push(e.clone());
+                }
+            }
+            self.global_arrays.retain(|(s, _)| *s != slot);
+            self.global_arrays.push((slot, sizes));
         }
         self.arrays.insert(key, (slot, dim_slots));
         Ok(())
@@ -456,8 +490,9 @@ impl<'a> Ck<'a> {
                 _ => {}
             }
         }
-        if self.ast.fractint {
-            // FractInt variables start at zero.
+        if self.ast.fractint || self.dialect == Dialect::Ufm {
+            // Variables need no declaration (FractInt and UFM syntax): one that is read but
+            // never set is a complex zero.
             let i = self.local(name, Ty::Complex);
             return Ok(Expr { ty: self.locals[i].ty, kind: Kind::Local(i) });
         }
@@ -1656,6 +1691,11 @@ impl<'a> Ck<'a> {
             "angle" => Sys::Angle,
             "random" | "rand" => Sys::Random,
             "randomrange" => return Ok(real(2147483647.0)),
+            // Views rotate but never skew or stretch.
+            "skew" => return Ok(real(0.0)),
+            "stretch" => return Ok(real(1.0)),
+            // Always a normal render (no thumbnails or previews of other kinds).
+            "calculationpurpose" => return Ok(Expr { ty: Ty::Int, kind: Kind::Int(0) }),
             other => return err(line, format!("'#{other}' is not supported in formulas yet")),
         };
         Ok(self.sys(s))
@@ -1745,7 +1785,10 @@ impl<'a> Ck<'a> {
                 Some(i) if self.params[i].kind == ParamKind::Func => {
                     return err(line, format!("the function parameter '@{name}' can only be called"));
                 }
-                Some(i) => Expr { ty: self.params[i].ty, kind: Kind::Param(i) },
+                Some(i) => {
+                    self.value_params.insert(i);
+                    Expr { ty: self.params[i].ty, kind: Kind::Param(i) }
+                }
                 None if self.dialect == Dialect::Ufm => {
                     let i = self.implicit_param(name, ParamKind::Complex);
                     Expr { ty: self.params[i].ty, kind: Kind::Param(i) }
@@ -1959,6 +2002,20 @@ impl<'a> Ck<'a> {
     }
 
     fn call(&mut self, name: &str, param: bool, args: &[ast::Expr], line: usize) -> Result<Expr, Error> {
+        // Old UFM files declare function parameters as plain `param name` (no type, no
+        // default) and call them: such a parameter becomes a function parameter.
+        if param
+            && self.dialect == Dialect::Ufm
+            && args.len() == 1
+            && let Some(i) = self.param_index(name)
+            && self.params[i].kind == ParamKind::Float
+            && self.params[i].default == ast::ParamValue::Float(0.0)
+            && !self.value_params.contains(&i)
+        {
+            self.params[i].kind = ParamKind::Func;
+            self.params[i].ty = param_ty(ParamKind::Func);
+            self.params[i].default = ast::ParamValue::Func("ident".into());
+        }
         if let Some(i) = self.func_param(name, param) {
             // A color function parameter (merge mode): two colors.
             if args.len() == 2 {
@@ -1984,6 +2041,12 @@ impl<'a> Ck<'a> {
             let v = self.expr(&args[0], line)?;
             let a = conv(self.numeric(v), Ty::Int);
             return Ok(Expr { ty: Ty::Int, kind: Kind::RandomInt(Box::new(a)) });
+        }
+        if self.dialect == Dialect::Ufm && lower_name == "srand" && args.len() == 1 {
+            // The seed's real part as an int: the same seed for f32 and f64.
+            let v = self.expr(&args[0], line)?;
+            let a = conv(conv(self.numeric(v), Ty::Real), Ty::Int);
+            return Ok(Expr { ty: Ty::Complex, kind: Kind::Srand(Box::new(a)) });
         }
         let old_style = self.dialect == Dialect::Ufm && !param && matches!(lower_name.as_str(), "fn1" | "fn2" | "fn3" | "fn4");
         if (param && self.dialect == Dialect::Ufm && self.param_index(name).is_none()) || old_style {
@@ -2779,7 +2842,9 @@ fn color_misuse_expr(e: &Expr) -> bool {
         Kind::Complex(a, b) | Kind::Arith(_, a, b) | Kind::Pow(a, b) | Kind::PowN(a, b) | Kind::Cmp(_, a, b) | Kind::And(a, b) | Kind::Or(a, b) => {
             colored(a) || colored(b) || color_misuse_expr(a) || color_misuse_expr(b)
         }
-        Kind::Neg(a) | Kind::Not(a) | Kind::PowI(a, _) | Kind::CallParam(_, a) | Kind::RandomInt(a) => colored(a) || color_misuse_expr(a),
+        Kind::Neg(a) | Kind::Not(a) | Kind::PowI(a, _) | Kind::CallParam(_, a) | Kind::RandomInt(a) | Kind::Srand(a) => {
+            colored(a) || color_misuse_expr(a)
+        }
         Kind::Call(_, args) => args.iter().any(|a| colored(a) || color_misuse_expr(a)),
         Kind::Bool(_) | Kind::Int(_) | Kind::Real(_) | Kind::Local(_) | Kind::Param(_) | Kind::Sys(_) => false,
     }
@@ -2821,6 +2886,7 @@ pub fn check_with(ast: &FormulaAst, kind: ProgramKind, classes: Option<&ClassCtx
             widen: HashMap::new(),
             classic: HashMap::new(),
             has_julia: false,
+            value_params: Default::default(),
             transcendental: false,
             arrays: HashMap::new(),
             classes,
@@ -2833,6 +2899,8 @@ pub fn check_with(ast: &FormulaAst, kind: ProgramKind, classes: Option<&ClassCtx
             bounds: HashMap::new(),
             obj_len: HashMap::new(),
             pending: Vec::new(),
+            global_mode: false,
+            global_arrays: Vec::new(),
             site: 0,
             formula_class: (!ast.funcs.is_empty()).then(|| {
                 Arc::new(ast::ClassAst {
@@ -2897,7 +2965,25 @@ pub fn check_with(ast: &FormulaAst, kind: ProgramKind, classes: Option<&ClassCtx
             }
         }
         let mut init = ck.shadow_params();
-        init.extend(ck.stmts(&ast.global)?);
+        let shadow: HashSet<usize> = assigned_slots(&init);
+        let (mut global, mut global_slots) = (Vec::new(), Vec::new());
+        if global_once(&ck, &ast.global) {
+            // The global section runs once per image; its values are read-only elsewhere.
+            let before = ck.locals.len();
+            ck.global_mode = true;
+            let g = ck.stmts(&ast.global)?;
+            ck.global_mode = false;
+            let mut set: HashSet<usize> = (before..ck.locals.len()).collect();
+            set.extend(assigned_slots(&g));
+            let special = [Some(Z), ck.index_slot, ck.solid_slot, ck.color_slot];
+            set.retain(|s| !shadow.contains(s) && !special.contains(&Some(*s)));
+            global_slots = set.into_iter().collect();
+            global_slots.sort_unstable();
+            global = init.clone();
+            global.extend(g);
+        } else {
+            init.extend(ck.stmts(&ast.global)?);
+        }
         init.extend(ck.stmts(&ast.init)?);
         let mut body = if kind == ProgramKind::Transform { ck.stmts(&ast.transform)? } else { ck.stmts(&ast.body)? };
         let bailout = match (&ast.bailout, kind) {
@@ -2911,6 +2997,10 @@ pub fn check_with(ast: &FormulaAst, kind: ProgramKind, classes: Option<&ClassCtx
             _ => Expr { ty: Ty::Bool, kind: Kind::Bool(true) },
         };
         let fin = ck.stmts(&ast.fin)?;
+        let written: HashSet<usize> = [&init, &body, &fin].iter().flat_map(|b| assigned_slots(b)).collect();
+        if let Some(&s) = global_slots.iter().find(|s| written.contains(s)) {
+            return err(0, format!("'{}' is set in the global section and can only be read in the others", ck.locals[s].name));
+        }
         if let Some(line) = [&init, &body, &fin].iter().find_map(|b| color_misuse(b)).or(color_misuse_expr(&bailout).then_some(0)) {
             let _ = line;
             return err(0, "colors can only be used with color functions (rgb, blend, compose, red, …), not as numbers");
@@ -2944,11 +3034,64 @@ pub fn check_with(ast: &FormulaAst, kind: ProgramKind, classes: Option<&ClassCtx
             transcendental: ck.transcendental,
             linear_de: ast.distance.as_deref().is_some_and(|d| d.eq_ignore_ascii_case("linear")),
             bound: ast.bound.unwrap_or(4.0).max(0.1),
+            global,
+            global_slots,
+            global_arrays: std::mem::take(&mut ck.global_arrays),
         };
         super::deriv::resolve(&mut prog);
         return Ok(prog);
     }
     err(0, "the variable types do not settle (assignments of different types)")
+}
+
+/// Locals the statements write (assignments, parts, array elements).
+fn assigned_slots(stmts: &[Stmt]) -> HashSet<usize> {
+    fn walk(stmts: &[Stmt], out: &mut HashSet<usize>) {
+        for s in stmts {
+            match s {
+                Stmt::Assign(i, _) | Stmt::SetPart { local: i, .. } | Stmt::SetIndex(i, _, _) => {
+                    out.insert(*i);
+                }
+                Stmt::If(arms, els) => {
+                    arms.iter().for_each(|(_, b)| walk(b, out));
+                    walk(els, out);
+                }
+                Stmt::While(_, b) | Stmt::Repeat(b, _) => walk(b, out),
+            }
+        }
+    }
+    let mut out = HashSet::new();
+    walk(stmts, &mut out);
+    out
+}
+
+/// An expression reads a local (array sizes of global sections may not).
+fn reads_local(e: &Expr) -> bool {
+    let mut found = matches!(e.kind, Kind::Local(_) | Kind::Index(..));
+    super::deriv::for_children_ref(e, &mut |c| found = found || reads_local(c));
+    found
+}
+
+/// The global section holds an array too large to keep per sample (image-sized or above
+/// [`ARRAY_MAX`] elements): it then runs once per image.
+fn global_once(ck: &Ck, global: &[ast::Stmt]) -> bool {
+    fn uses_screen(e: &ast::Expr) -> bool {
+        match e {
+            ast::Expr::Sys(s) => matches!(s.to_ascii_lowercase().as_str(), "width" | "height" | "screenmax"),
+            ast::Expr::Unary(_, a) | ast::Expr::Mag(a) => uses_screen(a),
+            ast::Expr::Binary(_, a, b) | ast::Expr::Complex(a, b) => uses_screen(a) || uses_screen(b),
+            ast::Expr::Call { args, .. } | ast::Expr::Index(_, args) => args.iter().any(uses_screen),
+            _ => false,
+        }
+    }
+    global.iter().any(|s| match s {
+        ast::Stmt::ArrayDecl { dims, .. } => {
+            dims.iter().any(uses_screen) || dims.iter().map(|d| ck.const_eval(d).unwrap_or(1.0).max(1.0)).product::<f64>() > ARRAY_MAX as f64
+        }
+        ast::Stmt::If { arms, els, .. } => arms.iter().any(|(_, b)| global_once(ck, b)) || global_once(ck, els),
+        ast::Stmt::While { body, .. } | ast::Stmt::Repeat { body, .. } | ast::Stmt::Seq(body) => global_once(ck, body),
+        _ => false,
+    })
 }
 
 #[cfg(test)]

@@ -1324,3 +1324,133 @@ default:
     hint = "Real part: sequence cycles before the exponent is measured (0: half the iterations)."
   endparam
 }
+
+cellular {
+; A one-dimensional cellular automaton: every image row is the next generation. A cell's new
+; state is the rule's digit for the sum of the 2r + 1 cells around it (the last digit for sum
+; 0). Colors by state (the escape after state + 1 iterations).
+global:
+  int cells[#width, #height]
+  int row[#width]
+  int nxt[#width]
+  int table[32]
+  int k = trunc(real(@p2) / 10)
+  int r = round(real(@p2)) - 10 * k
+  if k < 2
+    k = 2
+  endif
+  if r < 1
+    r = 1
+  endif
+  ; The rule's digits, last one first.
+  float n = imag(@p1)
+  int i = 0
+  while i < 32
+    table[i] = 0
+    i = i + 1
+  endwhile
+  i = 0
+  while n >= 1 && i < 32
+    float q = floor(n / 10)
+    table[i] = round(n - 10 * q)
+    if table[i] >= k
+      table[i] = k - 1
+    endif
+    n = q
+    i = i + 1
+  endwhile
+  ; The first row: the digits of the initial row in the middle, or random states.
+  float init = real(@p1)
+  bool rnd = init == 0 || init == -1
+  int seed = 1
+  int x = 0
+  while x < #width
+    row[x] = 0
+    if rnd
+      seed = random(seed)
+      row[x] = abs(seed) % k
+    endif
+    x = x + 1
+  endwhile
+  if !rnd
+    int t = 0
+    float m = init
+    while m >= 1
+      m = floor(m / 10)
+      t = t + 1
+    endwhile
+    int first = floor((#width - 17) / 2) + floor((16 - t) / 2)
+    m = init
+    i = t - 1
+    while i >= 0
+      float q = floor(m / 10)
+      x = first + i
+      if x >= 0 && x < #width
+        row[x] = round(m - 10 * q)
+      endif
+      m = q
+      i = i - 1
+    endwhile
+  endif
+  ; The generations, from the start generation on.
+  int last = #width - 1
+  int y = -round(imag(@p2))
+  while y < #height
+    x = 0
+    while x < r
+      nxt[x] = 0
+      nxt[last - x] = 0
+      if rnd
+        seed = random(seed)
+        nxt[x] = abs(seed) % k
+        seed = random(seed)
+        nxt[last - x] = abs(seed) % k
+      endif
+      x = x + 1
+    endwhile
+    int sum = 0
+    x = 0
+    while x <= 2 * r
+      sum = sum + row[x]
+      x = x + 1
+    endwhile
+    nxt[r] = table[sum]
+    x = r + 1
+    while x < last - r
+      sum = sum + row[x + r] - row[x - r - 1]
+      nxt[x] = table[sum]
+      x = x + 1
+    endwhile
+    x = 0
+    while x < #width
+      row[x] = nxt[x]
+      if y >= 0
+        cells[x, y] = row[x]
+      endif
+      x = x + 1
+    endwhile
+    y = y + 1
+  endwhile
+init:
+  int s = cells[#x, #y]
+  z = 0
+loop:
+  z = z + 1
+bailout:
+  real(z) <= s
+default:
+  title = "cellular"
+  center = (0, 0)
+  magn = 1.5
+  maxiter = 256
+  complex param p1
+    caption = "Initial row, rule"
+    default = (11, 3311100320)
+    hint = "Real part: the first row's cells as digits (0 or -1: random). Imaginary part: the rule, one digit per neighbourhood sum."
+  endparam
+  complex param p2
+    caption = "Type, start"
+    default = (41, 0)
+    hint = "Real part: the number of states k and the radius r as k·10 + r (21 … 61, 22 … 42, 23 … 27). Imaginary part: the generation of the first row."
+  endparam
+}

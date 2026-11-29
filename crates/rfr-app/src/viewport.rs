@@ -270,7 +270,8 @@ impl Viewport {
         let done = self.converged_after.map(|d| format!(" · done in {:.1} s", d.as_secs_f64())).unwrap_or_default();
         let compiling = if g.compiling() { " · compiling shader…" } else { "" };
         let orbit = if g.orbit_pending() { " · reference orbit…" } else { "" };
-        format!("{} × {} · {} spp · {mode}{done}{compiling}{orbit}", self.render_size.0, self.render_size.1, g.samples())
+        let global = if rfr_core::render::globals_pending() > 0 { " · global section running…" } else { "" };
+        format!("{} × {} · {} spp · {mode}{done}{compiling}{orbit}{global}", self.render_size.0, self.render_size.1, g.samples())
     }
 
     /// The view is deeper than double precision reaches.
@@ -436,6 +437,10 @@ impl Viewport {
         let size = (side(rect.width(), w.x), side(rect.height(), w.y));
         self.preview_phase = phase;
         let tex = self.update_gpu(frame, doc, size, fast, prefs);
+        if rfr_core::render::globals_pending() > 0 {
+            // Look again when the global section is done (it bumps the library generation).
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
+        }
         let painter = ui.painter_at(avail);
         painter.rect_filled(rect, 0.0, theme::CANVAS);
         if let Some(id) = tex {
@@ -693,6 +698,10 @@ impl Viewport {
             ui.ctx().request_repaint();
             None
         };
+        if rfr_core::render::globals_pending() > 0 {
+            // Look again when the global section is done (it bumps the library generation).
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
+        }
 
         let painter = ui.painter_at(avail);
         painter.rect_filled(rect, 0.0, theme::CANVAS);
@@ -867,7 +876,7 @@ impl Viewport {
             || self.last.as_ref().is_none_or(|(d, s, f, g)| d != doc || *s != size || *f != fast || *g != generation);
         if changed {
             self.last_phase = self.preview_phase;
-            match Plan::sized(doc, size.0, size.1) {
+            match rfr_core::render::with_background_globals(|| Plan::sized(doc, size.0, size.1)) {
                 Ok(mut plan) => {
                     if self.cycling || self.preview_phase != 0.0 {
                         plan.shift_colors(if self.cycling { self.phase } else { 0.0 } + self.preview_phase);

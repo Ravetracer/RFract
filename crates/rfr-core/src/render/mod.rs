@@ -33,6 +33,9 @@ pub struct Prog {
     pub id: String,
     pub program: Arc<Program>,
     pub values: Vec<ParamValue>,
+    /// The values of the program's global section when it runs once per image (set by
+    /// [`Plan`] for the image size and view).
+    pub globals: Option<Arc<crate::formula::cpu::Globals>>,
 }
 
 impl Prog {
@@ -45,8 +48,132 @@ impl Prog {
         }
         let program = entry.program_with(params).map_err(|e| format!("'{}' does not compile: {e}", entry.title))?;
         let values = program.params.iter().map(|p| resolve_value(p.kind, &p.default, params.get(&p.name))).collect();
-        Ok(Prog { id: id.to_string(), program, values })
+        Ok(Prog { id: id.to_string(), program, values, globals: None })
     }
+
+    /// The program for the CPU, reading its global values.
+    pub fn compiled<S: crate::math::scalar::Scalar + Send + Sync + 'static>(&self) -> crate::formula::cpu::Compiled<S> {
+        crate::formula::cpu::Compiled::new(&self.program, &self.values).with_globals(self.globals.clone())
+    }
+
+    /// Runs the program's global section for `env` when it runs once per image (cached: the
+    /// same program, values and view give the same values). Inside
+    /// [`with_background_globals`] a missing result is computed on another thread; the program
+    /// then reads no values until it is done (and [`crate::formula::library::touch`] asks for a
+    /// new plan).
+    fn run_globals(&mut self, env: &crate::formula::cpu::GlobalEnv) -> Result<(), String> {
+        if self.program.global.is_empty() {
+            return Ok(());
+        }
+        // The program's content (an edited formula gives other values), not its allocation:
+        // every plan compiles the formula again.
+        let code = {
+            use std::hash::{Hash, Hasher};
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            format!("{:?}{:?}", self.program.global, self.program.locals).hash(&mut h);
+            h.finish()
+        };
+        let key = format!("{}|{code:x}|{:?}|{env:?}", self.id, self.values);
+        let jobs = global_jobs();
+        if let Some(r) = jobs.lock().ok().and_then(|j| j.done.iter().find(|(k, _)| *k == key).map(|(_, r)| r.clone())) {
+            self.globals = Some(r?);
+            return Ok(());
+        }
+        if BACKGROUND.with(|b| b.get()) {
+            let job = (key.clone(), self.program.clone(), self.values.clone(), *env);
+            if let Ok(mut j) = jobs.lock() {
+                match j.running.get(&self.id) {
+                    // The same computation is running already.
+                    Some(k) if *k == key => {
+                        j.next.remove(&self.id);
+                    }
+                    Some(_) => {
+                        j.next.insert(self.id.clone(), job);
+                    }
+                    None => {
+                        j.running.insert(self.id.clone(), key);
+                        spawn_global_job(self.id.clone(), job);
+                    }
+                }
+            }
+            return Ok(());
+        }
+        let r = crate::formula::cpu::run_global(&self.program, &self.values, env).map(Arc::new).map_err(|e| format!("{}: {e}", self.id));
+        if let Ok(mut j) = jobs.lock() {
+            j.store(key, r.clone());
+        }
+        self.globals = Some(r?);
+        Ok(())
+    }
+}
+
+/// A global section to run: cache key, program, values and what it sees.
+type GlobalJob = (String, Arc<Program>, Vec<ParamValue>, crate::formula::cpu::GlobalEnv);
+
+/// Results of global sections (the latest few) and the background jobs.
+#[derive(Default)]
+struct GlobalJobs {
+    done: Vec<(String, Result<Arc<crate::formula::cpu::Globals>, String>)>,
+    /// Programs (by id) computing on another thread, and the newest request that came in
+    /// meanwhile.
+    running: std::collections::HashMap<String, String>,
+    next: std::collections::HashMap<String, GlobalJob>,
+}
+
+impl GlobalJobs {
+    fn store(&mut self, key: String, r: Result<Arc<crate::formula::cpu::Globals>, String>) {
+        self.done.retain(|(k, _)| *k != key);
+        self.done.push((key, r));
+        let n = self.done.len();
+        if n > 16 {
+            self.done.drain(..n - 16);
+        }
+    }
+}
+
+fn global_jobs() -> &'static std::sync::Mutex<GlobalJobs> {
+    static JOBS: std::sync::OnceLock<std::sync::Mutex<GlobalJobs>> = std::sync::OnceLock::new();
+    JOBS.get_or_init(Default::default)
+}
+
+thread_local! {
+    static BACKGROUND: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+fn spawn_global_job(id: String, job: GlobalJob) {
+    std::thread::spawn(move || {
+        let mut job = Some(job);
+        while let Some((key, program, values, env)) = job.take() {
+            let r = crate::formula::cpu::run_global(&program, &values, &env).map(Arc::new).map_err(|e| format!("{id}: {e}"));
+            if let Ok(mut j) = global_jobs().lock() {
+                j.store(key, r);
+                job = j.next.remove(&id);
+                match &job {
+                    Some(next) => {
+                        j.running.insert(id.clone(), next.0.clone());
+                    }
+                    None => {
+                        j.running.remove(&id);
+                    }
+                }
+            }
+            crate::formula::library::touch();
+        }
+    });
+}
+
+/// Builds plans in `f` without waiting for global sections that run once per image: they run
+/// on another thread (the preview).
+pub fn with_background_globals<T>(f: impl FnOnce() -> T) -> T {
+    BACKGROUND.with(|b| b.set(true));
+    let r = f();
+    BACKGROUND.with(|b| b.set(false));
+    r
+}
+
+/// Global sections still running on other threads.
+pub fn globals_pending() -> usize {
+    global_jobs().lock().map_or(0, |j| j.running.len())
 }
 
 fn kind_name(k: ProgramKind) -> &'static str {
@@ -133,6 +260,13 @@ impl ColorPlan {
 
     pub fn formula(&self) -> Option<&Prog> {
         match &self.method {
+            ColorMethod::Formula(p) => Some(p),
+            _ => None,
+        }
+    }
+
+    pub fn formula_mut(&mut self) -> Option<&mut Prog> {
+        match &mut self.method {
             ColorMethod::Formula(p) => Some(p),
             _ => None,
         }
@@ -623,6 +757,39 @@ impl Plan {
         let (w, h) = (plan.frame.width, plan.frame.height);
         walk(&mut plan.nodes, doc, w, h);
         attach_scene_objects(&mut plan.nodes);
+        // Global sections that run once per image.
+        let (center, magn, angle) = (plan.frame.center, plan.magn(), plan.frame.sin.atan2(plan.frame.cos));
+        fn each(list: &mut [Node], f: &mut dyn FnMut(&mut LayerPlan) -> Result<(), String>) -> Result<(), String> {
+            for n in list {
+                match n {
+                    Node::Layer { layer, mask, .. } => {
+                        if let Some(m) = mask {
+                            f(&mut m.layer)?;
+                        }
+                        f(layer)?;
+                    }
+                    Node::Group { children, mask, .. } => {
+                        if let Some(m) = mask {
+                            f(&mut m.layer)?;
+                        }
+                        each(children, f)?;
+                    }
+                }
+            }
+            Ok(())
+        }
+        each(&mut plan.nodes, &mut |lp| {
+            let env =
+                crate::formula::cpu::GlobalEnv { width: w, height: h, center, magn, angle, maxit: lp.max_iter, ismand: !lp.julia, seed: lp.seed };
+            lp.fractal.run_globals(&env)?;
+            for p in lp.transforms.iter_mut().chain(lp.post_transforms.iter_mut()) {
+                p.run_globals(&env)?;
+            }
+            for p in [lp.outside.formula_mut(), lp.inside.formula_mut()].into_iter().flatten() {
+                p.run_globals(&env)?;
+            }
+            Ok(())
+        })?;
         Ok(plan)
     }
 

@@ -4,6 +4,20 @@ User-visible changes per version. Versions are MAJOR.FEATURE.FIX (see AGENT.md).
 
 ## [Unreleased]
 
+### Added
+
+- Formulas whose `global:` section fills arrays as large as the image (or larger than 4096
+  elements) work: the section runs once per image and the other sections read its values
+  (Buddhabrot colorings, attractors drawn into hit arrays). The preview computes it in the
+  background.
+- Seven new attractors for density layers: symmetric icons, Latoocarfian, Martin, Chip,
+  Quadruptwo, Threeply and Gingerbread man; FractInt `.par` files of these orbit types (and
+  hopalong) open as density layers.
+- FractInt's cellular automata (*FractInt types › cellular*), also from `.par` files.
+- `srand(seed)`, `#skew`, `#stretch` and `#calculationPurpose` in formulas; variables that
+  are read but never set count as zero; untyped parameters called as functions are function
+  parameters; blank lines after a line continuation.
+
 ## [1.1.0] - 2026-11-29
 
 ### Added

@@ -398,6 +398,12 @@ pub fn generation() -> u64 {
     GENERATION.load(Ordering::Relaxed)
 }
 
+/// Marks the formulas as changed (views that compare [`generation`] build their plans again),
+/// for example when a background computation for a formula finished.
+pub fn touch() {
+    GENERATION.fetch_add(1, Ordering::Relaxed);
+}
+
 fn bundled() -> &'static Arc<Library> {
     static LIB: OnceLock<Arc<Library>> = OnceLock::new();
     LIB.get_or_init(|| Arc::new(Library::new(build())))

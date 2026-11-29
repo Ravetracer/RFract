@@ -484,6 +484,46 @@ fn gpu_matches_the_cpu_renderer() {
 }
 
 #[test]
+fn global_sections_that_run_once_match_the_cpu() {
+    let Ok(ctx) = rfr_gpu::GpuContext::new_headless() else {
+        eprintln!("no GPU: skipped");
+        return;
+    };
+    // A coloring with an image-sized array and a fractal with a large table, both filled once.
+    let dir = std::env::temp_dir().join(format!("rfr-global-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("g.ucl"),
+        "Hits {\nglobal:\n  int hits[#width, #height]\n  int y = 0\n  while y < #height\n    int x = 0\n    while x < #width\n      hits[x, y] = x + 3 * y\n      x = x + 1\n    endwhile\n    y = y + 1\n  endwhile\nfinal:\n  #index = hits[#x, #y] / (#width + 3.0 * #height)\n}\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("t.ufm"),
+        "Table {\nglobal:\n  float t[10000]\n  int k = 0\n  while k < 10000\n    t[k] = 0.0001 * k\n    k = k + 1\n  endwhile\ninit:\n  z = 0\nloop:\n  z = z * z + #pixel + t[#numiter * 100] * 0.2\nbailout:\n  |z| < 4\n}\n",
+    )
+    .unwrap();
+    rfr_core::formula::library::set_user_folders(std::slice::from_ref(&dir));
+    let mut d = Document::for_formula("user:t.ufm:Table");
+    d.layers[0].max_iter = 60;
+    d.layers[0].outside_method = OutsideMethod::Formula;
+    d.layers[0].outside.formula = "user:g.ucl:Hits".into();
+    d.layers[0].outside.transfer = rfr_core::doc::Transfer::Linear;
+    d.layers[0].outside.density = 1.0;
+    let (w, h, s) = (160, 90, 4);
+    let plan = Plan::sized(&d, w, h).unwrap();
+    assert!(plan.layers()[0].fractal.globals.is_some() && plan.layers()[0].outside.formula().unwrap().globals.is_some());
+    let cpu = rfr_core::render::cpu::render(&d, w, h, s).unwrap().rgba8();
+    let gpu = rfr_core::render::cpu::rgba8(&rfr_gpu::render_blocking(ctx, &plan, s, |_| true).unwrap());
+    let diff = mean_diff(&cpu, &gpu);
+    // The coloring makes a ramp across the image: left and right differ.
+    let row = (h as usize / 2) * w as usize * 4;
+    let (l, r) = (&gpu[row..row + 4], &gpu[row + (w as usize - 1) * 4..row + w as usize * 4]);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(diff < 2.0, "mean difference {diff:.2} of 255");
+    assert_ne!(l, r, "the global values reach the shader");
+}
+
+#[test]
 fn gpu_perturbation_matches_the_cpu() {
     let Ok(ctx) = rfr_gpu::GpuContext::new_headless() else {
         eprintln!("no GPU: skipped");

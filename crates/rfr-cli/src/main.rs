@@ -701,7 +701,7 @@ fn render_check(prog: rfr_core::formula::Program, kind: rfr_core::formula::Progr
     use rfr_core::render::{ColorMethod, ColorPlan, LayerPlan, Prog};
     let prog = std::sync::Arc::new(prog);
     let values: Vec<_> = prog.params.iter().map(|p| p.default.clone()).collect();
-    let mine = Prog { id: "check".into(), program: prog.clone(), values: values.clone() };
+    let mine = Prog { id: "check".into(), program: prog.clone(), values: values.clone(), globals: None };
     let mandel = Prog::resolve("rfract:Mandelbrot", &Default::default(), ProgramKind::Fractal)?;
     let color = |method| ColorPlan {
         method,

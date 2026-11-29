@@ -77,8 +77,8 @@ RFract reads formulas in three languages:
 
 The browser's *RFract › FractInt types* group holds FractInt's escape-time fractal types
 (lambda, the fn types, phoenix, Barnsley, Man-o-war, spider, Marks, Halley, complex Newton,
-popcorn Julia, tetrate, unity, Lyapunov and more) with FractInt's parameter layout, so `.par`
-files carry over; mandel, julia, magnet and newton use RFract's own formulas. Color the
+popcorn Julia, tetrate, unity, Lyapunov, the one-dimensional cellular automata of *cellular*
+and more) with FractInt's parameter layout, so `.par` files carry over; mandel, julia, magnet and newton use RFract's own formulas. Color the
 *lyapunov* type with the coloring *Value of z*.
 
 ### Your formula folders
@@ -158,18 +158,28 @@ of a sphere around the origin that holds the whole object (the rays start there)
 ### What the UFM support covers
 
 - Types `bool`, `int`, `float`, `complex` and `color`; declared variables keep their type,
-  undeclared ones take the widest type assigned to them.
+  undeclared ones take the widest type assigned to them. A variable that is read but never
+  set is a complex zero.
 - Sections `global:`, `init:`, `loop:`, `bailout:`, `final:`, `transform:` and `default:`;
   `if`/`elseif`/`else`, `while`, `repeat … until`; several statements on one line separated
   by commas; chained assignments (`z = c = #pixel`).
 - Parameters of all simple kinds (bool, int, enumerations, float, complex, color, function);
   undeclared `@name` parameters become complex parameters, undeclared `@fn` function
   parameters default to `ident`. Assigning to a parameter (`@p = …`) turns it into a
-  variable that starts with the parameter's value.
+  variable that starts with the parameter's value. A plain `param name` without a type or a
+  default that the formula calls (`@name(z)`) is a function parameter.
 - Arrays: `float a[10]`, `complex b[4, 4]`, dynamic arrays with `setLength(a, n)` and
   `length(a)`. Each sample keeps its own arrays (at most 4096 elements; dynamic arrays get
-  2048). Arrays as large as the image (summing over all pixels) are not supported. Indices
-  outside the array are clamped to its ends.
+  2048). Indices outside the array are clamped to its ends.
+- Global sections with large arrays: when `global:` declares an array as large as the image
+  (`int hits[#width, #height]`) or with more than 4096 elements, the section runs once per
+  image instead of once per sample, and the other sections read what it left (they cannot
+  change it). Formulas that trace orbits over the whole image (Buddhabrot colorings,
+  attractors drawn into a hit array) work this way. Its array sizes may use `#width`,
+  `#height`, parameters and constants, up to 64 million elements together. It runs again
+  when the view, the image size or a parameter changes; in the preview it runs in the
+  background (the status bar shows *global section running…*) and the image appears when it
+  is done.
 - Functions of the formula: `complex func f(complex w, int n) … endfunc` (or `func p()`
   without a value) in any section, called like built-in functions; arrays are passed by
   reference. `complex b[n] = a` and `b = a` copy array `a`. RFract builds every call into the formula, as it does with class methods.
@@ -196,10 +206,13 @@ of a sphere around the origin that holds the whole object (the rays start there)
 - Symbols `#pixel`, `#z`, `#c`, `#zprev`, `#numiter`, `#maxiter`, `#ismand`, `#center`,
   `#magn`, `#x`, `#y`, `#width`, `#height`, `#screenpixel`, `#screenmax`, `#angle`,
   `#random` (a new random complex number per use) and `#randomrange`; `random(seed)` gives
-  the next pseudo-random integer after `seed`.
+  the next pseudo-random integer after `seed`, `srand(seed)` starts the numbers of `#random`
+  anew from the integer part of `seed` (and gives the first of them). `#skew` is 0,
+  `#stretch` 1 and `#calculationPurpose` 0 (a normal render).
 - FractInt syntax inside UFM files (`init : loop, bailout`), its predefined names (`pixel`,
   `p1`…`p6`, `fn1`…`fn4`, `whitesq`, `scrnpix`, `maxit`, `lastsqr`, `rand`, …) and the
-  preprocessor (`$define`, `$ifdef`, `$ifndef`, `$else`, `$endif`).
+  preprocessor (`$define`, `$ifdef`, `$ifndef`, `$else`, `$endif`). Blank lines after a
+  line continuation (`\`) belong to it.
 
 ### Classes and plugins
 

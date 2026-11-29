@@ -59,6 +59,8 @@ struct Gen<'a> {
     /// A coloring of a layer with post-transformations: `#z` and `#zprev` are the
     /// transformed values (`pz`, `pzp`).
     post: bool,
+    /// Image slot of the program's global values (a global section that ran once).
+    glob_slot: Option<usize>,
 }
 
 /// A WGSL float literal that fits f32 (WGSL rejects literals outside its range).
@@ -76,6 +78,23 @@ fn fname(f: Func) -> &'static str {
 }
 
 impl Gen<'_> {
+    /// Global index of local `i` when the program's global section ran once.
+    fn global_of(&self, i: usize) -> Option<usize> {
+        self.glob_slot.and_then(|_| self.prog.global_slots.iter().position(|&s| s == i))
+    }
+
+    /// Element `idx` of global local `i` (kernel.wgsl `g_*`).
+    fn global_read(&self, i: usize, idx: &str) -> String {
+        let (slot, g) = (self.glob_slot.unwrap_or(0), self.global_of(i).unwrap_or(0));
+        match self.prog.locals[i].ty {
+            Ty::Bool => format!("g_bool({slot}u, {g}u, {idx})"),
+            Ty::Int => format!("g_int({slot}u, {g}u, {idx})"),
+            Ty::Real => format!("s_c(g_real({slot}u, {g}u, {idx}))"),
+            Ty::Complex => format!("c_f(g_cx({slot}u, {g}u, {idx}).x, g_cx({slot}u, {g}u, {idx}).y)"),
+            Ty::Color => format!("g_color({slot}u, {g}u, {idx})"),
+        }
+    }
+
     fn expr(&self, e: &Expr) -> String {
         match &e.kind {
             Kind::Bool(b) => b.to_string(),
@@ -87,6 +106,8 @@ impl Gen<'_> {
                 format!("s_cc({}, {})", lit(hi as f64), lit(lo as f64))
             }
             Kind::Complex(a, b) => format!("Cx({}, {})", self.expr(a), self.expr(b)),
+            Kind::Local(i) if self.global_of(*i).is_some() => self.global_read(*i, "0"),
+            Kind::Index(i, idx) if self.global_of(*i).is_some() => self.global_read(*i, &self.expr(idx)),
             Kind::Local(i) => format!("{}{i}", self.prefix),
             Kind::Index(i, idx) => {
                 let cap = self.prog.locals[*i].cap.unwrap_or(1);
@@ -187,6 +208,8 @@ impl Gen<'_> {
             Kind::Call(f, args) => self.call(*f, args, e.ty),
             Kind::ColorOp(op, a) => self.color_op(*op, a),
             Kind::RandomInt(a) => format!("bitcast<i32>(hash(bitcast<u32>({})))", self.expr(a)),
+            // Arguments run left to right: the seed first, then the second step.
+            Kind::Srand(a) => format!("c_f(rnd_seed(&rng_{p}, bitcast<u32>({})), rnd_step(&rng_{p}))", self.expr(a), p = self.prefix),
             Kind::MergeParam(i, a, b) => {
                 let mode = merge_choices(self.prog, self.values).get(*i).copied().flatten().unwrap_or_default();
                 format!("k_merge({}u, {}, {})", mode.index(), self.expr(a), self.expr(b))
@@ -448,6 +471,14 @@ fn transform_chain(gens: &[Gen], depth: usize, counter: &mut usize) -> String {
         let _ = writeln!(tr, "{}}}", "    ".repeat(depth + k - 1));
     }
     tr
+}
+
+/// Programs of a layer whose global section ran once, with their image slots: after the
+/// image parameters and the environment image of a lit layer (`renderer::pack_globals`).
+pub fn global_slots(lp: &LayerPlan) -> Vec<(&Prog, usize)> {
+    let env = lp.light.as_ref().or(lp.object.as_ref().map(|o| &o.light)).is_some_and(|l| l.environment.is_some());
+    let first = layer_images(lp).len() + usize::from(env);
+    param_programs(lp).into_iter().filter(|p| !p.program.global.is_empty()).enumerate().map(|(k, p)| (p, first + k)).collect()
 }
 
 /// The image parameter values of a layer in slot order (programs as in `param_programs`).
@@ -911,6 +942,7 @@ pub fn density_kernel(lp: &LayerPlan) -> String {
         base: 0,
         img_base: 0,
         post: false,
+        glob_slot: None,
     };
     let mut counter = 0;
     let mut loc = String::new();
@@ -949,6 +981,7 @@ fn object_formula_code(fo: Option<&rfr_core::render::object::ObjectFormula>, bas
         base: bases.0,
         img_base: bases.1,
         post: false,
+        glob_slot: None,
     };
     let mut counter = 0;
     let mut out = String::new();
@@ -1014,7 +1047,8 @@ pub fn kernel(lp: &LayerPlan, mode: Mode) -> String {
     if lp.density.is_some() {
         return density_kernel(lp);
     }
-    fn gen_for<'a>(prog: &'a Prog, prefix: String, base: &mut usize, img: &mut usize) -> Gen<'a> {
+    let globals = global_slots(lp);
+    fn gen_for<'a>(prog: &'a Prog, prefix: String, base: &mut usize, img: &mut usize, globals: &[(&Prog, usize)]) -> Gen<'a> {
         let g = Gen {
             prog: &prog.program,
             values: &prog.values,
@@ -1023,18 +1057,19 @@ pub fn kernel(lp: &LayerPlan, mode: Mode) -> String {
             base: *base,
             img_base: *img,
             post: false,
+            glob_slot: globals.iter().find(|(p, _)| std::ptr::eq(*p, prog)).map(|(_, s)| *s),
         };
         *base += prog.program.params.len();
         *img += prog.program.params.iter().filter(|p| p.kind == ParamKind::Image).count();
         g
     }
     let (mut base, mut img) = (0, 0);
-    let fractal = gen_for(&lp.fractal, "l".into(), &mut base, &mut img);
-    let transforms: Vec<Gen> = lp.transforms.iter().enumerate().map(|(k, t)| gen_for(t, format!("t{k}_"), &mut base, &mut img)).collect();
+    let fractal = gen_for(&lp.fractal, "l".into(), &mut base, &mut img, &globals);
+    let transforms: Vec<Gen> = lp.transforms.iter().enumerate().map(|(k, t)| gen_for(t, format!("t{k}_"), &mut base, &mut img, &globals)).collect();
     let has_post = !lp.post_transforms.is_empty();
-    let outside = lp.outside.formula().map(|p| Gen { post: has_post, ..gen_for(p, "ko".into(), &mut base, &mut img) });
-    let inside = lp.inside.formula().map(|p| Gen { post: has_post, ..gen_for(p, "ki".into(), &mut base, &mut img) });
-    let post: Vec<Gen> = lp.post_transforms.iter().enumerate().map(|(k, t)| gen_for(t, format!("q{k}_"), &mut base, &mut img)).collect();
+    let outside = lp.outside.formula().map(|p| Gen { post: has_post, ..gen_for(p, "ko".into(), &mut base, &mut img, &globals) });
+    let inside = lp.inside.formula().map(|p| Gen { post: has_post, ..gen_for(p, "ki".into(), &mut base, &mut img, &globals) });
+    let post: Vec<Gen> = lp.post_transforms.iter().enumerate().map(|(k, t)| gen_for(t, format!("q{k}_"), &mut base, &mut img, &globals)).collect();
     let mut counter = 0;
 
     let tr = transform_chain(&transforms, 1, &mut counter);

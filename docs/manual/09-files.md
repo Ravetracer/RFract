@@ -40,8 +40,11 @@ color (a palette entry, `maxiter`, `bof60`, `bof61`, `zmag`, `atan`, `epscross`)
 `colors=@name.map` is looked up next to the parameter file, in a `maps` folder beside it and
 in the formula folders; without a palette the image uses FractInt's default (VGA) palette.
 `type=formula` images take their formula from the formula folders (`formulafile=`,
-`formulaname=`). The escape-time types are RFract's *FractInt types* (see the Formulas
-chapter); orbit, attractor, IFS, L-system and cellular types are not available yet.
+`formulaname=`). The escape-time types and `cellular` are RFract's *FractInt types* (see the
+Formulas chapter). The orbit types icons, icons3d (shown flat), latoocarfian, martin, chip,
+quadruptwo, threeply, hopalong and gingerbreadman become density layers with RFract's
+attractors: many orbits counted per pixel, where FractInt draws a single one. IFS, L-system,
+bifurcation and the 3D orbit types (lorenz, rossler, kamtorus, …) are not available yet.
 
 ## Export
 

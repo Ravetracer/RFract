@@ -47,6 +47,143 @@ pub struct Frame<S> {
     /// 3D objects: the point (`#px`, `#py`, `#pz`) and the constant (`#cx`, `#cy`, `#cz`).
     pub p3: [S; 3],
     pub c3: [S; 3],
+    /// The values a `global:` section left that runs once per image ([`Program::global`]).
+    pub globals: Option<std::sync::Arc<Globals>>,
+}
+
+/// The values a `global:` section left (see [`Program::global`]), per global slot (order of
+/// [`Program::global_slots`]).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Globals {
+    pub slots: Vec<GlobalValues>,
+}
+
+/// The elements of one global slot (one for plain values).
+#[derive(Clone, Debug, PartialEq)]
+pub enum GlobalValues {
+    Bool(Vec<bool>),
+    Int(Vec<i64>),
+    Real(Vec<f64>),
+    Complex(Vec<[f64; 2]>),
+    Color(Vec<[f64; 4]>),
+}
+
+impl GlobalValues {
+    pub fn len(&self) -> usize {
+        match self {
+            GlobalValues::Bool(v) => v.len(),
+            GlobalValues::Int(v) => v.len(),
+            GlobalValues::Real(v) => v.len(),
+            GlobalValues::Complex(v) => v.len(),
+            GlobalValues::Color(v) => v.len(),
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+/// The time of a global section is up (then every loop of it stops).
+fn timed_out(deadline: &Option<(std::time::Instant, std::sync::Arc<std::sync::atomic::AtomicBool>)>) -> bool {
+    use std::sync::atomic::Ordering;
+    let Some((at, flag)) = deadline else { return false };
+    if flag.load(Ordering::Relaxed) || std::time::Instant::now() > *at {
+        flag.store(true, Ordering::Relaxed);
+        return true;
+    }
+    false
+}
+
+/// The longest a `global:` section may run.
+pub const GLOBAL_TIME_LIMIT: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// What a `global:` section sees: the image, the view and the iteration limit.
+#[derive(Clone, Copy, Debug)]
+pub struct GlobalEnv {
+    pub width: u32,
+    pub height: u32,
+    pub center: [f64; 2],
+    pub magn: f64,
+    pub angle: f64,
+    pub maxit: u32,
+    pub ismand: bool,
+    pub seed: [f64; 2],
+}
+
+/// Runs the `global:` section of `prog` once (f64) and keeps the values it leaves.
+pub fn run_global(prog: &Program, values: &[ParamValue], env: &GlobalEnv) -> Result<Globals, String> {
+    let setup = |f: &mut Frame<f64>| {
+        f.width = env.width as i64;
+        f.height = env.height as i64;
+        f.center = Cx::from_f64(env.center[0], env.center[1]);
+        f.magn = env.magn;
+        f.angle = env.angle;
+        f.maxit = env.maxit as i64;
+        f.ismand = env.ismand;
+        f.c = Cx::from_f64(env.seed[0], env.seed[1]);
+    };
+    // Array sizes first (image size, parameters and constants).
+    let mut sized = prog.clone();
+    sized.global_slots.clear();
+    sized.init = Vec::new();
+    sized.body = Vec::new();
+    sized.fin = Vec::new();
+    let mut total = 0usize;
+    let mut caps = Vec::new();
+    {
+        let probe = Compiled::<f64>::new(&sized, values);
+        let mut f = probe.frame();
+        setup(&mut f);
+        let cc = Cc::<f64> {
+            prog: &sized,
+            layout: &probe.layout,
+            values,
+            lut: std::sync::Arc::new(Vec::new()),
+            global: vec![None; sized.locals.len()],
+            loop_limit: MAX_INNER_LOOP,
+            deadline: None,
+            _s: std::marker::PhantomData,
+        };
+        for (slot, dims) in &prog.global_arrays {
+            let n = dims.iter().map(|d| cc.i(d)(&f).max(1) as usize).fold(1usize, |a, b| a.saturating_mul(b));
+            total = total.saturating_add(n);
+            if total > GLOBAL_ELEMENTS_MAX {
+                return Err(format!("the global arrays need more than {GLOBAL_ELEMENTS_MAX} elements"));
+            }
+            caps.push((*slot, n));
+        }
+    }
+    for (slot, n) in caps {
+        sized.locals[slot].cap = Some(n);
+    }
+    sized.init = prog.global.clone();
+    let timeout = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let run =
+        Compiled::<f64>::build(&sized, values, Vec::new(), MAX_GLOBAL_LOOP, Some((std::time::Instant::now() + GLOBAL_TIME_LIMIT, timeout.clone())));
+    let mut f = run.frame();
+    setup(&mut f);
+    f.rng.set(crate::render::hash(0x0061_0BA1));
+    run.init.iter().for_each(|st| st(&mut f));
+    if timeout.load(std::sync::atomic::Ordering::Relaxed) {
+        return Err(format!("the global section ran longer than {} s and was stopped", GLOBAL_TIME_LIMIT.as_secs()));
+    }
+    let slots = prog
+        .global_slots
+        .iter()
+        .map(|&slot| {
+            let (ty, k) = run.layout.slot[slot];
+            let n = run.layout.cap[slot];
+            match ty {
+                Ty::Bool => GlobalValues::Bool(f.bools[k..k + n].to_vec()),
+                Ty::Int => GlobalValues::Int(f.ints[k..k + n].to_vec()),
+                Ty::Real => GlobalValues::Real(f.reals[k..k + n].to_vec()),
+                Ty::Complex => GlobalValues::Complex(f.cx[k..k + n].iter().map(|c| [c.re, c.im]).collect()),
+                Ty::Color => GlobalValues::Color(f.colors[k..k + n].to_vec()),
+            }
+        })
+        .collect();
+    Ok(Globals { slots })
 }
 
 /// Generator state of `#random`; an atomic so frames can be shared with worker threads (each
@@ -68,6 +205,9 @@ impl RngState {
         self.0.store(v, std::sync::atomic::Ordering::Relaxed)
     }
 }
+
+/// Mixed into the seed of `srand` (kernel.wgsl `rnd_seed`).
+pub const SRAND_TAG: u32 = 0x5EED_0001;
 
 /// One step of the random generator behind `#random`: returns a value in -1..1 (mirrored by
 /// `rnd_next` in kernel.wgsl).
@@ -135,6 +275,8 @@ pub struct Compiled<S> {
     solid_slot: Option<usize>,
     /// `#color` when the program assigns it.
     color_slot: Option<usize>,
+    /// The values of the program's global section (set on every frame it makes).
+    globals: Option<std::sync::Arc<Globals>>,
 }
 
 /// Real `x^y`: positive bases through exp/log, zero gives zero, negative bases use the real
@@ -256,10 +398,68 @@ struct Cc<'a, S> {
     values: &'a [ParamValue],
     /// The coloring's gradient for `gradient(t)` (linear RGB, alpha).
     lut: std::sync::Arc<Vec<[f32; 4]>>,
+    /// Global index of each local (values of a global section that ran once), else None.
+    global: Vec<Option<usize>>,
+    /// Rounds an inner loop may run.
+    loop_limit: u32,
+    /// Global sections: loops stop when this time is up (the flag tells).
+    deadline: Option<(std::time::Instant, std::sync::Arc<std::sync::atomic::AtomicBool>)>,
     _s: std::marker::PhantomData<S>,
 }
 
 impl<'a, S: Scalar + Send + Sync + 'static> Cc<'a, S> {
+    /// A value or element of a global slot (from `Frame::globals`; zero without them).
+    fn global_read(&self, slot: usize, idx: Option<&Expr>) -> E<S> {
+        let g = self.global[slot].unwrap();
+        let i: IFn<S> = match idx {
+            Some(e) => self.i(e),
+            None => Box::new(|_| 0),
+        };
+        fn at<T: Copy>(v: &[T], i: i64) -> Option<T> {
+            if v.is_empty() { None } else { Some(v[i.clamp(0, v.len() as i64 - 1) as usize]) }
+        }
+        match self.prog.locals[slot].ty {
+            Ty::Bool => E::B(Box::new(move |f| {
+                let k = i(f);
+                match f.globals.as_ref().and_then(|gl| gl.slots.get(g)) {
+                    Some(GlobalValues::Bool(v)) => at(v, k).unwrap_or(false),
+                    _ => false,
+                }
+            })),
+            Ty::Int => E::I(Box::new(move |f| {
+                let k = i(f);
+                match f.globals.as_ref().and_then(|gl| gl.slots.get(g)) {
+                    Some(GlobalValues::Int(v)) => at(v, k).unwrap_or(0),
+                    _ => 0,
+                }
+            })),
+            Ty::Real => E::R(Box::new(move |f| {
+                let k = i(f);
+                match f.globals.as_ref().and_then(|gl| gl.slots.get(g)) {
+                    Some(GlobalValues::Real(v)) => S::from_f64(at(v, k).unwrap_or(0.0)),
+                    _ => S::zero(),
+                }
+            })),
+            Ty::Complex => E::C(Box::new(move |f| {
+                let k = i(f);
+                match f.globals.as_ref().and_then(|gl| gl.slots.get(g)) {
+                    Some(GlobalValues::Complex(v)) => {
+                        let c = at(v, k).unwrap_or([0.0; 2]);
+                        Cx::from_f64(c[0], c[1])
+                    }
+                    _ => Cx::zero(),
+                }
+            })),
+            Ty::Color => E::K(Box::new(move |f| {
+                let k = i(f);
+                match f.globals.as_ref().and_then(|gl| gl.slots.get(g)) {
+                    Some(GlobalValues::Color(v)) => at(v, k).unwrap_or([0.0; 4]),
+                    _ => [0.0; 4],
+                }
+            })),
+        }
+    }
+
     fn func_choice(&self, i: usize) -> Func {
         match self.values.get(i) {
             Some(ParamValue::Func(name)) => Func::by_name(name),
@@ -430,6 +630,8 @@ impl<'a, S: Scalar + Send + Sync + 'static> Cc<'a, S> {
                 let (a, b) = (self.r(a), self.r(b));
                 E::C(Box::new(move |f| Cx::new(a(f), b(f))))
             }
+            Kind::Local(slot) if self.global[*slot].is_some() => self.global_read(*slot, None),
+            Kind::Index(slot, idx) if self.global[*slot].is_some() => self.global_read(*slot, Some(idx)),
             Kind::Local(slot) => {
                 let (ty, k) = self.layout.slot[*slot];
                 match ty {
@@ -593,6 +795,15 @@ impl<'a, S: Scalar + Send + Sync + 'static> Cc<'a, S> {
             Kind::RandomInt(a) => {
                 let a = self.i(a);
                 E::I(Box::new(move |f| crate::render::hash(a(f) as u32) as i32 as i64))
+            }
+            Kind::Srand(a) => {
+                let a = self.i(a);
+                E::C(Box::new(move |f| {
+                    f.rng.set(crate::render::hash(a(f) as u32 ^ SRAND_TAG));
+                    let re = rnd_next(&f.rng);
+                    let im = rnd_next(&f.rng);
+                    Cx::from_f64(re, im)
+                }))
             }
             Kind::MergeParam(i, a, b) => {
                 let mode = merge_choices(self.prog, self.values).get(*i).copied().flatten().unwrap_or_default();
@@ -777,23 +988,30 @@ impl<'a, S: Scalar + Send + Sync + 'static> Cc<'a, S> {
             Stmt::While(c, body) => {
                 let c = self.b(c);
                 let body = self.stmts(body);
+                let limit = self.loop_limit;
+                let deadline = self.deadline.clone();
                 Box::new(move |f| {
                     let mut n = 0;
-                    while n < MAX_INNER_LOOP && c(f) {
+                    while n < limit && c(f) {
                         body.iter().for_each(|s| s(f));
                         n += 1;
+                        if n % 4096 == 0 && timed_out(&deadline) {
+                            break;
+                        }
                     }
                 })
             }
             Stmt::Repeat(body, c) => {
                 let c = self.b(c);
                 let body = self.stmts(body);
+                let limit = self.loop_limit;
+                let deadline = self.deadline.clone();
                 Box::new(move |f| {
                     let mut n = 0;
                     loop {
                         body.iter().for_each(|s| s(f));
                         n += 1;
-                        if n >= MAX_INNER_LOOP || c(f) {
+                        if n >= limit || c(f) || (n % 4096 == 0 && timed_out(&deadline)) {
                             break;
                         }
                     }
@@ -834,6 +1052,23 @@ impl<S: Scalar + Send + Sync + 'static> Compiled<S> {
 
     /// [`Compiled::new`] for colorings: `lut` is the gradient `gradient(t)` reads.
     pub fn with_gradient(prog: &Program, values: &[ParamValue], lut: Vec<[f32; 4]>) -> Self {
+        Self::build(prog, values, lut, MAX_INNER_LOOP, None)
+    }
+
+    /// The values of the program's global section that ran once ([`run_global`]): frames made
+    /// from now on read them.
+    pub fn with_globals(mut self, globals: Option<std::sync::Arc<Globals>>) -> Self {
+        self.globals = globals;
+        self
+    }
+
+    fn build(
+        prog: &Program,
+        values: &[ParamValue],
+        lut: Vec<[f32; 4]>,
+        loop_limit: u32,
+        deadline: Option<(std::time::Instant, std::sync::Arc<std::sync::atomic::AtomicBool>)>,
+    ) -> Self {
         let mut counts = [0usize; 5];
         let slot = prog
             .locals
@@ -853,13 +1088,17 @@ impl<S: Scalar + Send + Sync + 'static> Compiled<S> {
             .collect();
         let cap = prog.locals.iter().map(|l| l.cap.unwrap_or(1)).collect();
         let layout = Layout { slot, cap, counts };
-        let cc = Cc::<S> { prog, layout: &layout, values, lut: std::sync::Arc::new(lut), _s: std::marker::PhantomData };
+        let mut global = vec![None; prog.locals.len()];
+        for (g, &slot) in prog.global_slots.iter().enumerate() {
+            global[slot] = Some(g);
+        }
+        let cc = Cc::<S> { prog, layout: &layout, values, lut: std::sync::Arc::new(lut), global, loop_limit, deadline, _s: std::marker::PhantomData };
         let init = cc.stmts(&prog.init);
         let body = cc.stmts(&prog.body);
         let bailout = cc.b(&prog.bailout);
         let fin = cc.stmts(&prog.fin);
         let color_slot = prog.color_slot.filter(|_| prog.direct);
-        Compiled { layout, init, body, bailout, fin, index_slot: prog.index_slot, solid_slot: prog.solid_slot, color_slot }
+        Compiled { layout, init, body, bailout, fin, index_slot: prog.index_slot, solid_slot: prog.solid_slot, color_slot, globals: None }
     }
 
     /// A frame for this program (reuse it for many samples; [`Compiled::run`] resets it).
@@ -890,6 +1129,7 @@ impl<S: Scalar + Send + Sync + 'static> Compiled<S> {
             period: 0.0,
             p3: [S::zero(); 3],
             c3: [S::zero(); 3],
+            globals: self.globals.clone(),
         }
     }
 
@@ -1131,6 +1371,27 @@ mod tests {
 
     fn program(src: &str) -> Program {
         check(&parse_ufm_entry(&split_entries(src)[0]).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn global_sections_with_image_sized_arrays_run_once() {
+        let src = "G {\nglobal:\n  int hits[#width, #height]\n  float scale = 10\n  int i = 0\n  while i < #width\n    hits[i, 1] = i * scale\n    i = i + 1\n  endwhile\ninit:\n  z = hits[#x, #y] + flip(length(hits))\nloop:\n  z = z\nbailout:\n  |z| < 0\n}";
+        let p = program(src);
+        assert!(!p.global.is_empty() && !p.global_slots.is_empty(), "runs once per image");
+        let env = GlobalEnv { width: 8, height: 4, center: [0.0; 2], magn: 1.0, angle: 0.0, maxit: 10, ismand: true, seed: [0.0; 2] };
+        let g = run_global(&p, &[], &env).unwrap();
+        assert!(g.slots.iter().any(|v| v.len() == 32), "{:?}", g.slots.iter().map(|v| v.len()).collect::<Vec<_>>());
+        let c = Compiled::<f64>::new(&p, &[]).with_globals(Some(std::sync::Arc::new(g)));
+        let mut f = c.frame();
+        (f.width, f.height, f.px, f.py) = (8, 4, 3, 1);
+        let o = c.run(&mut f, 10);
+        assert_eq!((o.z.re, o.z.im), (30.0, 8.0), "hits[3, 1] and the first dimension");
+        f.py = 2;
+        assert_eq!(c.run(&mut f, 10).z.re, 0.0);
+        // Writing a global value elsewhere is refused.
+        let bad = "G {\nglobal:\n  int hits[#width, #height]\ninit:\n  hits[0, 0] = 1\n  z = 0\nloop:\n  z = z\nbailout:\n  |z| < 0\n}";
+        let e = check(&parse_ufm_entry(&split_entries(bad)[0]).unwrap()).unwrap_err();
+        assert!(e.to_string().contains("global section"), "{e}");
     }
 
     #[test]

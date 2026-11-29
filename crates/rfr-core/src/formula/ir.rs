@@ -316,6 +316,9 @@ pub enum Kind {
     CallParam(usize, Box<Expr>),
     /// UFM `random(seed)`: the next pseudo-random int after `seed` (32-bit hash, sign kept).
     RandomInt(Box<Expr>),
+    /// `srand(seed)`: restarts the generator behind `#random` from the int `seed` and gives
+    /// its next complex value (both parts in -1..1).
+    Srand(Box<Expr>),
     /// Color constructor, channel or mixing function (see [`ColorOp`] for the operands).
     ColorOp(ColorOp, Vec<Expr>),
     /// `@fn(a, b)` through a color function parameter: the merge mode it chooses (colors).
@@ -345,6 +348,10 @@ pub enum Stmt {
 
 /// Inner loops (while, repeat) stop after this many rounds, so a formula cannot hang a frame.
 pub const MAX_INNER_LOOP: u32 = 65536;
+/// Inner loops of a `global:` section that runs once per image (see [`Program::global`]).
+pub const MAX_GLOBAL_LOOP: u32 = 1 << 28;
+/// The most elements all arrays of a `global:` section may hold together.
+pub const GLOBAL_ELEMENTS_MAX: usize = 1 << 26;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Local {
@@ -389,6 +396,15 @@ pub struct Program {
     /// Continue while true.
     pub bailout: Expr,
     pub fin: Vec<Stmt>,
+    /// `global:` statements that run once per image (programs whose global section holds
+    /// image-sized or large arrays); empty otherwise, the global section is then part of
+    /// `init`. The values they leave are read from [`crate::formula::cpu::Globals`].
+    pub global: Vec<Stmt>,
+    /// Locals the global statements set: read-only in the other sections.
+    pub global_slots: Vec<usize>,
+    /// Arrays of the global statements: slot and sizes per dimension (image size, parameters
+    /// and constants only).
+    pub global_arrays: Vec<(usize, Vec<Expr>)>,
     /// Reads `ismand` / `#ismand`: the formula has a Julia mode.
     pub has_julia: bool,
     /// Uses transcendental functions or general powers (double-float mode is not exact).

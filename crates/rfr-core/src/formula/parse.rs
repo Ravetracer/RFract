@@ -73,6 +73,19 @@ fn lex(src: &str, first_line: usize) -> Result<Vec<Token>, Error> {
                 if i < b.len() && b[i] == b'\n' {
                     i += 1;
                     line += 1;
+                    // Blank lines after a continuation belong to it.
+                    loop {
+                        let mut j = i;
+                        while j < b.len() && (b[j] == b' ' || b[j] == b'\t' || b[j] == b'\r') {
+                            j += 1;
+                        }
+                        if j < b.len() && b[j] == b'\n' {
+                            i = j + 1;
+                            line += 1;
+                        } else {
+                            break;
+                        }
+                    }
                 }
             }
             b'"' => {

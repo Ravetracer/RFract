@@ -48,12 +48,13 @@ struct LayerF<S> {
 
 impl<S: Scalar + Send + Sync + 'static> LayerK<S> {
     fn new(lp: &LayerPlan) -> LayerK<S> {
-        let coloring = |c: &super::ColorPlan| c.formula().map(|p| Compiled::with_gradient(&p.program, &p.values, c.lut.clone()));
+        let coloring =
+            |c: &super::ColorPlan| c.formula().map(|p| Compiled::with_gradient(&p.program, &p.values, c.lut.clone()).with_globals(p.globals.clone()));
         LayerK {
-            fractal: Compiled::new(&lp.fractal.program, &lp.fractal.values),
+            fractal: lp.fractal.compiled(),
             pert: None,
-            transforms: lp.transforms.iter().map(|t| Compiled::new(&t.program, &t.values)).collect(),
-            post: lp.post_transforms.iter().map(|t| Compiled::new(&t.program, &t.values)).collect(),
+            transforms: lp.transforms.iter().map(|t| t.compiled()).collect(),
+            post: lp.post_transforms.iter().map(|t| t.compiled()).collect(),
             outside: coloring(&lp.outside),
             inside: coloring(&lp.inside),
         }
@@ -281,7 +282,7 @@ impl Kernel {
         if let Some(d) = &lp.density {
             let channels = density::channels(d);
             return Kernel::Density(Box::new(DensityK {
-                fractal: Compiled::new(&lp.fractal.program, &lp.fractal.values),
+                fractal: lp.fractal.compiled(),
                 hist: density::Histogram::new(plan.window, channels, if density::metropolis(d) { d.orbits as usize } else { 0 }),
                 strokes: density::Strokes::new(d),
             }));

@@ -306,3 +306,224 @@ default:
     hint = "Time step of the integration."
   endparam
 }
+
+SymmetricIcon {
+; Symmetric icons (Field and Golubitsky): z' = (λ + α|z|² + β·Re(zⁿ) + iω)·z + γ·conj(z)ⁿ⁻¹
+init:
+  z = #pixel
+loop:
+  float x = real(z)
+  float y = imag(z)
+  complex w = z^(@degree - 1)
+  float p = @lambda + @alpha * (x * x + y * y) + @beta * real(z * w)
+  z = (p * x + @gamma * real(w) - @omega * y, p * y - @gamma * imag(w) + @omega * x)
+bailout:
+  |z| < 1e10
+default:
+  title = "Symmetric icon"
+  center = (0, 0)
+  magn = 1
+  maxiter = 1000
+  float param lambda
+    caption = "λ"
+    default = -2.34
+  endparam
+  float param alpha
+    caption = "α"
+    default = 2.0
+  endparam
+  float param beta
+    caption = "β"
+    default = 0.2
+  endparam
+  float param gamma
+    caption = "γ"
+    default = 0.1
+  endparam
+  float param omega
+    caption = "ω"
+    default = 0
+    hint = "Rotation: icons with a twist"
+  endparam
+  int param degree
+    caption = "Symmetry"
+    default = 3
+    min = 2
+    hint = "The order of the rotational symmetry"
+  endparam
+}
+
+Latoocarfian {
+; x' = fn1(b·y) + c·fn2(b·x), y' = fn3(a·x) + d·fn4(a·y)
+init:
+  z = #pixel
+loop:
+  float x = real(z)
+  float y = imag(z)
+  z = (real(@fn1(@b * y)) + @c * real(@fn2(@b * x)), real(@fn3(@a * x)) + @d * real(@fn4(@a * y)))
+bailout:
+  |z| < 1e10
+default:
+  title = "Latoocarfian"
+  center = (0, 0)
+  magn = 0.75
+  maxiter = 1000
+  float param a
+    caption = "a"
+    default = -0.966918
+  endparam
+  float param b
+    caption = "b"
+    default = 2.879879
+  endparam
+  float param c
+    caption = "c"
+    default = 0.765145
+  endparam
+  float param d
+    caption = "d"
+    default = 0.744728
+  endparam
+  func fn1
+    default = sin()
+  endfunc
+  func fn2
+    default = sin()
+  endfunc
+  func fn3
+    default = sin()
+  endfunc
+  func fn4
+    default = sin()
+  endfunc
+}
+
+Martin {
+; x' = y − sin(x), y' = a − x
+init:
+  z = #pixel
+loop:
+  z = (imag(z) - sin(real(z)), @a - real(z))
+bailout:
+  |z| < 1e10
+default:
+  title = "Martin"
+  center = (0, 0)
+  magn = 0.06
+  maxiter = 1000
+  float param a
+    caption = "a"
+    default = 3.14
+  endparam
+}
+
+Chip {
+; x' = y − sign(x)·cos(ln²|b·x − c|)·atan(ln²|c·x − b|), y' = a − x
+init:
+  z = #pixel
+loop:
+  float x = real(z)
+  float s = cos(sqr(log(abs(@b * x - @c)))) * atan(sqr(log(abs(@c * x - @b))))
+  if x < 0
+    s = -s
+  endif
+  z = (imag(z) - s, @a - x)
+bailout:
+  |z| < 1e10
+default:
+  title = "Chip"
+  center = (0, 0)
+  magn = 0.015
+  maxiter = 1000
+  float param a
+    caption = "a"
+    default = -15
+  endparam
+  float param b
+    caption = "b"
+    default = -19
+  endparam
+  float param c
+    caption = "c"
+    default = 1
+  endparam
+}
+
+Quadruptwo {
+; x' = y − sign(x)·sin(ln|b·x − c|)·atan(ln²|c·x − b|), y' = a − x
+init:
+  z = #pixel
+loop:
+  float x = real(z)
+  float s = sin(log(abs(@b * x - @c))) * atan(sqr(log(abs(@c * x - @b))))
+  if x < 0
+    s = -s
+  endif
+  z = (imag(z) - s, @a - x)
+bailout:
+  |z| < 1e10
+default:
+  title = "Quadruptwo"
+  center = (15, 17)
+  magn = 0.02
+  maxiter = 1000
+  float param a
+    caption = "a"
+    default = 34
+  endparam
+  float param b
+    caption = "b"
+    default = 1
+  endparam
+  float param c
+    caption = "c"
+    default = 5
+  endparam
+}
+
+Threeply {
+; x' = y − sign(x)·|sin(x)·cos(b) + c − x·sin(a + b + c)|, y' = a − x
+init:
+  z = #pixel
+loop:
+  float x = real(z)
+  float s = abs(sin(x) * cos(@b) + @c - x * sin(@a + @b + @c))
+  if x < 0
+    s = -s
+  endif
+  z = (imag(z) - s, @a - x)
+bailout:
+  |z| < 1e10
+default:
+  title = "Threeply"
+  center = (0, 0)
+  magn = 0.0015
+  maxiter = 1000
+  float param a
+    caption = "a"
+    default = -55
+  endparam
+  float param b
+    caption = "b"
+    default = -1
+  endparam
+  float param c
+    caption = "c"
+    default = -42
+  endparam
+}
+
+Gingerbreadman {
+; x' = 1 − y + |x|, y' = x
+init:
+  z = #pixel
+loop:
+  z = (1 - imag(z) + abs(real(z)), real(z))
+bailout:
+  |z| < 1e10
+default:
+  title = "Gingerbread man"
+  center = (2, 2)
+  magn = 0.23
+  maxiter = 1000
+}

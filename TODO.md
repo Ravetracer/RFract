@@ -277,10 +277,19 @@ Open points of the earlier stages (their notes below stay for the details).
 - Local database (default plugins): 97.9 % of all entries compile and render (was 97.3 %);
   class colorings 65 of 80 (was 35), class fractal formulas 43 of 48 (was 36); classic
   fractal formulas 98.9 %, colorings 90.4 %, transformations 97.9 %.
-- Open: `#skew`, `#calculationpurpose`, `srand`, image-sized arrays (whole-image
-  accumulation), class libraries that are not in the database (`JLB_SwitchCombo`, …), the
-  ray tracers' huge object lists, loops that change which object a variable refers to;
-  FractInt's orbit, attractor, IFS and cellular types.
+- [x] After 1.1.0: global sections with image-sized or large arrays run once per image
+      (`Program::global`, `cpu::run_global`, `Prog::globals` at plan build, cached, in the
+      background for the preview; GPU reads them from the layer's image buffer, `g_*`);
+      `srand`, `#skew`, `#stretch`, `#calculationPurpose`, implicit zero variables, untyped
+      parameters called as functions, blank lines after continuations. Local database:
+      97.9 % → 99.3 % (274 → 88 failures; classic colorings 90.4 % → 98.1 %).
+- [x] FractInt types: icons, latoocarfian, martin, chip, quadruptwo, threeply, hopalong,
+      gingerbreadman as attractor density layers; cellular as a formula with a global
+      section. FractInt's own `.par` files: unavailable types 108 → 48 of 216 images.
+- Open: class libraries that are not in the database (`JLB_SwitchCombo`, …), the ray
+  tracers' huge object lists, loops that change which object a variable refers to, arrays
+  over 4096 elements outside global sections, global arrays sized with `setLength`;
+  FractInt's IFS (from `.par`), bifurcation, inverse Julia and 3D orbit types.
 - [ ] Optional: Cranelift JIT for the CPU path.
 
 ## Done in stage 3 (v0.4.0)

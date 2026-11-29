@@ -117,6 +117,46 @@ struct Uni {
 }
 
 /// The lighting a layer's shaders use: a lit layer's or a 3D object's.
+/// `images` with `n` empty slots after them (for the global values).
+fn with_empty(images: &[Option<Arc<rfr_core::images::ImageData>>], n: usize) -> Vec<Option<Arc<rfr_core::images::ImageData>>> {
+    let mut v = images.to_vec();
+    v.extend(std::iter::repeat_n(None, n));
+    v
+}
+
+/// Appends the values of global sections that ran once to the packed images (`words`, whose
+/// header has a slot for each, from `first` on): per slot a block of (offset, length) per
+/// global and the elements as 32-bit words (kernel.wgsl `g_*`).
+pub fn pack_globals(mut words: Vec<u32>, first: usize, globals: &[Option<Arc<rfr_core::formula::cpu::Globals>>]) -> Vec<u32> {
+    use rfr_core::formula::cpu::GlobalValues as V;
+    for (k, g) in globals.iter().enumerate() {
+        let base = words.len();
+        words[(first + k) * 4 + 2] = base as u32;
+        let slots = g.as_ref().map_or(&[][..], |g| &g.slots[..]);
+        // An empty block still has room for reads of a program without values.
+        let n = slots.len().max(1);
+        words.extend(std::iter::repeat_n(0u32, n * 2));
+        for (j, v) in slots.iter().enumerate() {
+            let off = words.len() - base;
+            words[base + 2 * j] = off as u32;
+            words[base + 2 * j + 1] = v.len() as u32;
+            match v {
+                V::Bool(e) => words.extend(e.iter().map(|&b| b as u32)),
+                V::Int(e) => words.extend(e.iter().map(|&i| i as i32 as u32)),
+                V::Real(e) => words.extend(e.iter().map(|&r| (r as f32).to_bits())),
+                V::Complex(e) => words.extend(e.iter().flat_map(|c| [(c[0] as f32).to_bits(), (c[1] as f32).to_bits()])),
+                V::Color(e) => words.extend(e.iter().flat_map(|c| c.map(|x| (x as f32).to_bits()))),
+            }
+        }
+        if slots.is_empty() {
+            // One zero element for every read.
+            words[base] = (n * 2) as u32;
+            words.push(0);
+        }
+    }
+    words
+}
+
 fn light_of(lp: &LayerPlan) -> Option<&rfr_core::render::light::LightPlan> {
     lp.light.as_ref().or(lp.object.as_ref().map(|o| &o.light))
 }
@@ -552,6 +592,7 @@ struct LayerRes {
     /// The layer's images (`rfr_core::images::pack`) and what they were made from.
     images: wgpu::Buffer,
     image_src: Vec<Option<Arc<rfr_core::images::ImageData>>>,
+    global_src: Vec<Option<Arc<rfr_core::formula::cpu::Globals>>>,
     /// The reference orbit of a deep zoom (binding 5).
     orbit: wgpu::Buffer,
     /// Linear steps of the reference orbit (binding 6).
@@ -938,23 +979,32 @@ impl GpuRenderer {
             if let Some(env) = light_of(lp).and_then(|l| l.environment.clone()) {
                 image_src.push(Some(env));
             }
-            let same = |a: &[Option<Arc<rfr_core::images::ImageData>>]| {
+            // Values of global sections that ran once, in the slots after the images.
+            let global_src: Vec<Option<Arc<rfr_core::formula::cpu::Globals>>> =
+                codegen::global_slots(lp).iter().map(|(p, _)| p.globals.clone()).collect();
+            let same = |a: &[Option<Arc<rfr_core::images::ImageData>>], g: &[Option<Arc<rfr_core::formula::cpu::Globals>>]| {
                 a.len() == image_src.len()
                     && a.iter().zip(&image_src).all(|(x, y)| match (x, y) {
                         (Some(x), Some(y)) => Arc::ptr_eq(x, y),
                         (None, None) => true,
                         _ => false,
                     })
+                    && g.len() == global_src.len()
+                    && g.iter().zip(&global_src).all(|(x, y)| match (x, y) {
+                        (Some(x), Some(y)) => Arc::ptr_eq(x, y),
+                        (None, None) => true,
+                        _ => false,
+                    })
             };
             let images = match &prev {
-                Some(r) if same(&r.image_src) => r.images.clone(),
+                Some(r) if same(&r.image_src, &r.global_src) => r.images.clone(),
                 _ => {
-                    let words = rfr_core::images::pack(&image_src);
+                    let words = pack_globals(rfr_core::images::pack(&with_empty(&image_src, global_src.len())), image_src.len(), &global_src);
                     let bytes = (words.len() * 4) as u64;
                     let limit = device.limits().max_storage_buffer_binding_size;
                     let words = if bytes > limit {
                         self.error = Some(format!("{}: the images are too large for the graphics card", lp.fractal.id));
-                        rfr_core::images::pack(&vec![None; image_src.len()])
+                        rfr_core::images::pack(&vec![None; image_src.len() + global_src.len()])
                     } else {
                         words
                     };
@@ -1161,6 +1211,7 @@ impl GpuRenderer {
                 lut,
                 images,
                 image_src,
+                global_src,
                 orbit,
                 bla,
                 orbit_state: state,

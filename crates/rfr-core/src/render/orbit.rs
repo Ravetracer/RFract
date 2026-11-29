@@ -47,8 +47,8 @@ impl Tracer {
             return Err("orbits are shown for fractal layers".into());
         }
         Ok(Tracer {
-            transforms: lp.transforms.iter().map(|t| Compiled::new(&t.program, &t.values)).collect(),
-            fractal: Compiled::new(&lp.fractal.program, &lp.fractal.values),
+            transforms: lp.transforms.iter().map(|t| t.compiled()).collect(),
+            fractal: lp.fractal.compiled(),
             julia: lp.julia,
             seed: lp.seed,
             max_iter: lp.max_iter,
