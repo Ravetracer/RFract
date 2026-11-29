@@ -4,6 +4,8 @@ User-visible changes per version. Versions are MAJOR.FEATURE.FIX (see AGENT.md).
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-11-29
+
 ### Fixed
 
 - The manual in the help window no longer crashes the app on chapters with non-ASCII
