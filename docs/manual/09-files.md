@@ -205,5 +205,6 @@ clients although they run, a firewall or the network drops the announcements: `-
 with the client's address still works (the server connects to TCP port 47821).
 
 !!! note
-    The clients use UDP port 47820 for the announcements and TCP port 47821 for the
-    servers; a firewall must let them through on the clients' computers.
+    The clients announce themselves by UDP broadcasts to port 47820: a firewall on the
+    server's computer must let them in. The server connects to the clients on TCP port
+    47821: a firewall on the clients' computers must let that in.
