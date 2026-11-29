@@ -6,7 +6,7 @@ them into stills and animations with glow, chromatic aberration, lighting and de
 
 ![RFract](images/cover.jpg)
 
-This manual describes version {{version}}, a development version: layers with merge modes,
+This manual describes version {{version}}: layers with merge modes,
 groups and masks, more than 600 built-in formulas and the formula language with its files,
 colorings and transformations, gradients with opacity, density layers (Buddhabrot, attractors,
 IFS, L-systems), lighting with 3D terrains and 3D objects, deep zooms to any depth, effects

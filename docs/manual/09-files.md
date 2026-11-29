@@ -64,9 +64,10 @@ one after the other, so a poster of 20000 pixels or more fits on any graphics ca
 memory: the PNG is written a band of tiles at a time. Every tile is a part of the whole
 image, with the same sample positions and random streams, so the tiles join without seams; the
 effects work across them (lens distortion and chromatic aberration see past the tile edges,
-the denoiser works tile by tile with an overlap). Bloom, streaks, god rays and lens flares
-come from a smaller render of the whole view (3840 pixels on the long side), so they look as
-in an image of that size.
+the denoiser works tile by tile with an overlap). Bloom, streaks and god rays come from a
+smaller render of the whole view (3840 pixels on the long side), so they look as in an image
+of that size; the glows and lens flares of light sources are computed at every pixel of the
+poster and stay sharp at any size.
 
 Every kind of layer tiles. A lit layer's heights are computed around each tile as far as its
 shadows and effects reach. A terrain's ground is the whole view, at most 4096 cells on its long

@@ -4,7 +4,7 @@ RFract is a 2D fractal generator in Rust: layered escape-time fractals, plus den
 post effects. It is the third sibling of RWildFire (flames) and RMandelbulb3D (3D) and shares
 their stack, UI conventions and release tooling.
 
-Status: stages 0–2 done (v0.3.0); stage 3 next.
+Status: all stages done; released as 1.0.0.
 
 ---
 

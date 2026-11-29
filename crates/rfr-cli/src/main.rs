@@ -108,7 +108,16 @@ fn info() {
         Err(e) => println!("Denoiser:  not available ({e})"),
     }
     let lib = library();
-    println!("Formulas:  {} built in ({} compile)", lib.entries.len(), lib.usable().count());
+    let failed = lib.entries.iter().filter(|e| e.status() == Some(false)).count();
+    println!(
+        "Formulas:  {} built in: {} fractals, {} colorings, {} transformations, {} 3D formulas{}",
+        lib.entries.len(),
+        lib.usable().count(),
+        lib.colorings().count(),
+        lib.transforms().count(),
+        lib.objects().count(),
+        if failed > 0 { format!(" ({failed} do not compile)") } else { String::new() }
+    );
     println!("Settings:  {}", rfr_core::paths::config_dir().display());
     println!("Caches:    {}", rfr_core::paths::cache_dir().display());
 }

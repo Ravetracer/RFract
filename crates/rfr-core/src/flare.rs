@@ -857,62 +857,80 @@ pub fn visibility(doc: &Document, l: &crate::doc::LightSource, w: u32, h: u32) -
 /// The light of the document's light sources at `width` × `height` (linear RGB per pixel, top
 /// row first): their glows and lens flares; none when no light shows.
 pub fn image(doc: &Document, width: u32, height: u32) -> Option<Vec<[f32; 3]>> {
-    let (w, h) = (width.max(1) as f64, height.max(1) as f64);
-    let mut flares = Vec::new();
-    let mut glows = Vec::new();
-    for l in &doc.lights {
-        if !l.enabled || l.intensity <= 0.0 {
-            continue;
-        }
-        let Some((lx, ly)) = screen_pos(doc, l, width, height) else { continue };
-        // Fades out as the light leaves the image.
-        let out = (-lx).max(lx - w).max(-ly).max(ly - h).max(0.0);
-        let edge = 1.0 - smoothstep(0.0, 0.35 * h, out);
-        if edge <= 0.0 {
-            continue;
-        }
-        // Hidden behind a 3D terrain: no glow and no flare.
-        let seen = visibility(doc, l, width, height);
-        if seen <= 0.0 {
-            continue;
-        }
-        let peak = l.color.iter().cloned().fold(1e-6, f32::max) as f64;
-        let base = [0, 1, 2].map(|i| l.color[i] as f64 / peak * l.intensity * seen);
-        if l.visible && l.glow_intensity > 0.0 && l.glow_size > 0.0 {
-            glows.push((lx, ly, (l.glow_size * h).max(0.5), l.glow_shape, base.map(|c| c * l.glow_intensity)));
-        }
-        if l.flare.enabled && l.flare.intensity > 0.0 {
-            let k = l.flare.intensity * edge;
-            let color = [0, 1, 2].map(|i| base[i] * l.flare.tint[i] as f64 * k);
-            flares.push(Prepared::new(&l.flare, lx, ly, w, h, color));
-        }
-    }
-    if flares.is_empty() && glows.is_empty() {
-        return None;
-    }
-    let (wi, hi) = (width as usize, height as usize);
+    let lights = Lights::new(doc, width, height)?;
+    let (wi, hi) = (width.max(1) as usize, height.max(1) as usize);
     let mut out = vec![[0.0f32; 3]; wi * hi];
     out.par_chunks_mut(wi).enumerate().for_each(|(y, row)| {
         for (x, px) in row.iter_mut().enumerate() {
-            let (fx, fy) = (x as f64 + 0.5, y as f64 + 0.5);
-            let mut c = [0.0; 3];
-            for f in &flares {
-                let v = f.at(fx, fy);
-                for i in 0..3 {
-                    c[i] += v[i];
-                }
-            }
-            for (gx, gy, r, shape, color) in &glows {
-                let u = ((fx - gx).powi(2) + (fy - gy).powi(2)) / (r * r);
-                let k = shape.shape(u);
-                for i in 0..3 {
-                    c[i] += color[i] * k;
-                }
-            }
-            *px = c.map(|v| v as f32);
+            *px = lights.at(x as f64 + 0.5, y as f64 + 0.5);
         }
     });
     Some(out)
+}
+
+/// The document's light sources prepared for a `width` × `height` image: their glows and lens
+/// flares in its pixels, evaluated at any position ([`image`] samples them per pixel; tiled
+/// posters evaluate them at full size).
+pub struct Lights {
+    flares: Vec<Prepared>,
+    /// Center, radius, shape and color of each visible glow.
+    glows: Vec<(f64, f64, f64, GlowShape, [f64; 3])>,
+}
+
+impl Lights {
+    /// None when no light shows in the image.
+    pub fn new(doc: &Document, width: u32, height: u32) -> Option<Lights> {
+        let (w, h) = (width.max(1) as f64, height.max(1) as f64);
+        let mut flares = Vec::new();
+        let mut glows = Vec::new();
+        for l in &doc.lights {
+            if !l.enabled || l.intensity <= 0.0 {
+                continue;
+            }
+            let Some((lx, ly)) = screen_pos(doc, l, width, height) else { continue };
+            // Fades out as the light leaves the image.
+            let out = (-lx).max(lx - w).max(-ly).max(ly - h).max(0.0);
+            let edge = 1.0 - smoothstep(0.0, 0.35 * h, out);
+            if edge <= 0.0 {
+                continue;
+            }
+            // Hidden behind a 3D terrain: no glow and no flare.
+            let seen = visibility(doc, l, width, height);
+            if seen <= 0.0 {
+                continue;
+            }
+            let peak = l.color.iter().cloned().fold(1e-6, f32::max) as f64;
+            let base = [0, 1, 2].map(|i| l.color[i] as f64 / peak * l.intensity * seen);
+            if l.visible && l.glow_intensity > 0.0 && l.glow_size > 0.0 {
+                glows.push((lx, ly, (l.glow_size * h).max(0.5), l.glow_shape, base.map(|c| c * l.glow_intensity)));
+            }
+            if l.flare.enabled && l.flare.intensity > 0.0 {
+                let k = l.flare.intensity * edge;
+                let color = [0, 1, 2].map(|i| base[i] * l.flare.tint[i] as f64 * k);
+                flares.push(Prepared::new(&l.flare, lx, ly, w, h, color));
+            }
+        }
+        (!flares.is_empty() || !glows.is_empty()).then_some(Lights { flares, glows })
+    }
+
+    /// The light at pixel position (`fx`, `fy`) of the image (pixel centers at .5).
+    pub fn at(&self, fx: f64, fy: f64) -> [f32; 3] {
+        let mut c = [0.0; 3];
+        for f in &self.flares {
+            let v = f.at(fx, fy);
+            for i in 0..3 {
+                c[i] += v[i];
+            }
+        }
+        for (gx, gy, r, shape, color) in &self.glows {
+            let u = ((fx - gx).powi(2) + (fy - gy).powi(2)) / (r * r);
+            let k = shape.shape(u);
+            for i in 0..3 {
+                c[i] += color[i] * k;
+            }
+        }
+        c.map(|v| v as f32)
+    }
 }
 
 /// The document has a light that shows (a glow or a flare).

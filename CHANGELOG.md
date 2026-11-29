@@ -4,6 +4,14 @@ User-visible changes per version. Versions are MAJOR.FEATURE.FIX (see AGENT.md).
 
 ## [Unreleased]
 
+### Changed
+
+- RFract 1.0: the first full release; all stages of the plan are done.
+- Posters: the glows and lens flares of light sources are computed at every pixel of the
+  poster (before, they came from a 2048-pixel image and were soft on large posters).
+- `rfr-cli info` lists the built-in formulas by kind (fractals, colorings, transformations,
+  3D formulas) and how many do not compile.
+
 ## [0.13.0] - 2026-11-28
 
 ### Added

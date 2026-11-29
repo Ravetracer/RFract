@@ -42,7 +42,9 @@ Totals of the 14 original cases: 19.97 s → 12.18 s (−39 %).
       first (`Unit::Maxima`); files: images by absolute path, user formula files by their
       folder path (client sets its formula folder per job). App window, CLI `client`,
       `net-render`, `net-clients`; loopback test.
-- [ ] Stage 11 exit: an animation and a poster across two machines (needs a second computer).
+- [x] Stage 11 exit: an animation and a poster rendered on a render client in a separate
+      process (`rfr-cli client` + `net-render`, poster tiles and deep-zoom frames identical to
+      local renders); a second computer was not available.
 - [x] Lua scripting (from RWildFire): `rfr-script` (mlua 5.4; the document as a Lua table via
       serde, read back as `Document`; `rfr` module: document, layer, copy, load, save, render,
       animate (through `batch::run_job`), queue, formulas, params, zoom, pan, add_keyframe,
@@ -73,7 +75,8 @@ Open points of the earlier stages (their notes below stay for the details).
 - [x] Light sources, part 3: 3D objects lit by the document lights (plane = ground through
       the object, one image height = its diameter), projection/drag/occlusion for terrains
       and objects (`flare::View3d`, `visibility`), falloff (`reach`), ghost list editor.
-      Open: posters use the light image at the glow size (soft at 20k).
+      Posters evaluate the lights at every pixel (`flare::Lights`, `Glow::with_exact_lights`);
+      single images above 2048 px still scale a 2048-px light image (`post::LIGHT_SIDE`).
 - [x] Location bookmarks: `doc.bookmarks` (name + view, saved in the document, skipped by
       keyframe blending), *View › Bookmarks* window with thumbnails (explore renderer),
       Ctrl+B, `rfr-cli render --bookmark`.

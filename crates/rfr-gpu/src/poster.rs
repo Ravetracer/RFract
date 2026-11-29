@@ -120,7 +120,7 @@ pub fn whole_glow(renderer: &mut FrameRenderer, doc: &Document, w: u32, h: u32, 
         let lin = renderer.render_plan(&Plan::sized(doc, gw, gh)?, samples.min(16))?;
         Glow::new(&lin, gw, gh, &doc.post)
     };
-    Ok(if lights { glow.with_lights(doc, gw, gh) } else { glow })
+    Ok(if lights { glow.with_exact_lights(doc, w, h) } else { glow })
 }
 
 /// A rendered tile region (`tile_region`, linear light) finished: denoised when the document

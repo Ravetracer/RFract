@@ -404,6 +404,8 @@ pub struct Glow {
     rays: Option<Level>,
     /// The light sources ([`crate::flare::image`]).
     lights: Option<Level>,
+    /// The light sources evaluated per pixel of the full image (tiled posters), with its size.
+    exact: Option<(crate::flare::Lights, f64, f64)>,
 }
 
 impl Glow {
@@ -418,6 +420,7 @@ impl Glow {
             streak: streaks(&rad, wu, hu, post),
             rays: (post.rays > 0.0).then(|| bright_level(&rad, wu, hu, exposure, post.rays_threshold as f32)),
             lights: None,
+            exact: None,
             bloom,
             weights,
         }
@@ -425,7 +428,7 @@ impl Glow {
 
     /// A glow that adds nothing.
     pub fn empty() -> Glow {
-        Glow { bloom: Vec::new(), weights: Vec::new(), streak: None, rays: None, lights: None }
+        Glow { bloom: Vec::new(), weights: Vec::new(), streak: None, rays: None, lights: None, exact: None }
     }
 
     /// The glow with the document's light sources added (for a `w` × `h` image; their image
@@ -433,6 +436,14 @@ impl Glow {
     pub fn with_lights(mut self, doc: &crate::doc::Document, w: u32, h: u32) -> Glow {
         let (lw, lh) = light_size(w, h);
         self.lights = crate::flare::image(doc, lw, lh).map(|px| Level { w: lw as usize, h: lh as usize, px });
+        self
+    }
+
+    /// The glow with the document's light sources evaluated at every pixel of the `w` × `h`
+    /// image instead of an image of them (tiled posters: sharp at any size).
+    pub fn with_exact_lights(mut self, doc: &crate::doc::Document, w: u32, h: u32) -> Glow {
+        self.lights = None;
+        self.exact = crate::flare::Lights::new(doc, w, h).map(|l| (l, w as f64, h as f64));
         self
     }
 
@@ -466,6 +477,12 @@ impl Glow {
         }
         if let Some(l) = &self.lights {
             let g = sample(l, u, v);
+            for k in 0..3 {
+                glow[k] += g[k];
+            }
+        }
+        if let Some((l, w, h)) = &self.exact {
+            let g = l.at(u as f64 * w, v as f64 * h);
             for k in 0..3 {
                 glow[k] += g[k];
             }
@@ -732,6 +749,33 @@ mod tests {
 
     fn image(w: u32, h: u32, f: impl Fn(u32, u32) -> [f32; 4]) -> Vec<[f32; 4]> {
         (0..h).flat_map(|y| (0..w).map(move |x| (x, y))).map(|(x, y)| f(x, y)).collect()
+    }
+
+    #[test]
+    fn exact_lights_match_the_light_image() {
+        // Below the light image's size limit both ways give the same light at pixel centers.
+        let mut doc = crate::doc::Document::default();
+        let mut l = crate::doc::LightSource { position: ["-0.3".into(), "0.2".into()], ..Default::default() };
+        l.flare = crate::flare::LensFlare::presets()[0].1.clone();
+        l.flare.enabled = true;
+        doc.lights.push(l);
+        let (w, h) = (240u32, 135u32);
+        let post = Post::default();
+        let scaled = Glow::empty().with_lights(&doc, w, h);
+        let exact = Glow::empty().with_exact_lights(&doc, w, h);
+        assert!(exact.exact.is_some() && exact.lights.is_none());
+        let mut peak = 0.0f32;
+        for y in 0..h {
+            for x in 0..w {
+                let (u, v) = ((x as f32 + 0.5) / w as f32, (y as f32 + 0.5) / h as f32);
+                let (a, b) = (scaled.at(u, v, &post), exact.at(u, v, &post));
+                for k in 0..3 {
+                    assert!((a[k] - b[k]).abs() <= 1e-4 * (1.0 + a[k].abs()), "{x},{y}: {a:?} {b:?}");
+                    peak = peak.max(b[k]);
+                }
+            }
+        }
+        assert!(peak > 0.01, "the light shows ({peak})");
     }
 
     #[test]

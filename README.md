@@ -3,7 +3,7 @@
 A 2D fractal generator in Rust: layered fractals rendered on the GPU (wgpu), with denoising,
 post effects and animation.
 
-Status: development versions (0.x) on the way to 1.0. RFract has:
+RFract has:
 
 - Layers with merge modes, groups and masks; escape-time fractals (hundreds of built-in
   formulas), density layers (Buddhabrot, attractors, IFS, L-systems), Lyapunov, Kleinian
@@ -17,17 +17,16 @@ Status: development versions (0.x) on the way to 1.0. RFract has:
 - Animation (keyframes, flights, drivers, sound), video export through ffmpeg, an explore
   lane, posters beyond 20000 pixels, a render queue and a command line tool.
 
-The stages and what comes next are in [PLAN.md](PLAN.md); the user manual is in
+The stages it was built in are in [PLAN.md](PLAN.md); the user manual is in
 [docs/manual](docs/manual) (also inside the program, Help › Manual, and as a PDF with each
 release).
 
 ## Download
 
-Development versions are published as pre-releases on the
-[releases page](https://github.com/Ravetracer/RFract/releases) for Linux (tar.gz, AppImage),
-Windows (zip) and macOS (Apple silicon and Intel); the first full release (1.0.0) follows once
-all stages of the plan are done. The builds are not signed; see INSTALL.txt in each package
-and the notes on the releases page.
+Releases are on the [releases page](https://github.com/Ravetracer/RFract/releases) for Linux
+(tar.gz, AppImage), Windows (zip) and macOS (Apple silicon and Intel); the 0.x versions there
+are the development versions before 1.0. The builds are not signed; see INSTALL.txt in each
+package and the notes on the releases page.
 
 ## Build
 
