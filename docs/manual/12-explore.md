@@ -1,6 +1,6 @@
 # Explore
 
-The *explore lane* (View › Explore lane) shows thumbnails below the view: documents to start
+The *explore lane* (**Explore** in the top bar, or View › Explore lane) shows thumbnails below the view: documents to start
 from, random fractals and variants of the current document. Click a thumbnail to take its
 document; Ctrl+Z goes back. The thumbnails render one after another in the background while
 you keep working.

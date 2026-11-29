@@ -4,7 +4,7 @@ Complete projects from start to finish. Each step links to the chapter with the 
 
 ## A deep zoom movie
 
-1. Open *View › Timeline*. Start at the whole set (**Home**) with few iterations (500) and
+1. Open the timeline (**Animation** in the top bar). Start at the whole set (**Home**) with few iterations (500) and
    press **Add**: keyframe 1.
 2. Zoom into a place you like (mouse wheel, box zoom with Shift+drag). Deep views switch to
    double precision and then to perturbation by themselves (*The view › Precision*). Raise

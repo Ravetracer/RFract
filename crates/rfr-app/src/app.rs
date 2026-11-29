@@ -745,6 +745,59 @@ impl App {
             if ui.add(cyc).on_hover_text("Cycle colors: the gradients turn in the view (speed in the View menu)").clicked() {
                 self.viewport.cycling = !self.viewport.cycling;
             }
+            ui.separator();
+            let lbl = |icon: &str, text: &str| format!("{icon}  {text}");
+            if ui
+                .selectable_label(self.viewport.fly, lbl(icons::FLY, "Fly  F"))
+                .on_hover_text(
+                    "Fly mode (F): hold the left mouse button to fly toward the cursor, the right button to fly out; the wheel sets the speed. \
+                     Record a flight in the animation timeline",
+                )
+                .clicked()
+            {
+                self.viewport.fly = !self.viewport.fly;
+            }
+            if ui
+                .selectable_label(self.viewport.show_orbit, lbl(icons::ORBIT, "Orbit  O"))
+                .on_hover_text("Orbit display (O): the orbit of the point under the cursor for the selected layer")
+                .clicked()
+            {
+                self.viewport.show_orbit = !self.viewport.show_orbit;
+            }
+            if ui
+                .selectable_label(self.viewport.show_inset, lbl(icons::INSET, "Julia preview  I"))
+                .on_hover_text("Julia preview (I): a small Julia set of the point under the cursor in the corner of the view; click it to open that Julia set")
+                .clicked()
+            {
+                self.viewport.show_inset = !self.viewport.show_inset;
+            }
+            // Julia / Mandelbrot depends on the point under the cursor, so it is shown here with
+            // its key and switched with J over the view.
+            let julia = layers::target(&self.doc.doc, &self.selection).is_some_and(|l| l.julia);
+            let (state, color) = if julia { ("Julia", theme::ACCENT) } else { ("Mandelbrot", theme::TEXT_MUTED) };
+            egui::Frame::new().stroke(egui::Stroke::new(1.0, theme::TEXT_MUTED.gamma_multiply(0.5))).corner_radius(4.0).inner_margin(egui::vec2(6.0, 2.0)).show(
+                ui,
+                |ui| {
+                    ui.label(RichText::new(format!("{}  {state}  ·  J", icons::JULIA)).color(color)).on_hover_text(
+                        "Julia / Mandelbrot of the selected layer. Press J over the view: switches to the Julia set of the point under the cursor, or back",
+                    );
+                },
+            );
+            ui.separator();
+            if ui
+                .selectable_label(self.show_timeline, lbl(icons::ANIMATION, "Animation"))
+                .on_hover_text("Animation timeline below the view: keyframes, flight recording, playback, timing and movie export")
+                .clicked()
+            {
+                self.show_timeline = !self.show_timeline;
+            }
+            if ui
+                .selectable_label(self.show_explore, lbl(icons::EXPLORE, "Explore"))
+                .on_hover_text("Explore lane below the view: presets, random fractals, mutations of the document and snapshots")
+                .clicked()
+            {
+                self.show_explore = !self.show_explore;
+            }
         });
         action
     }

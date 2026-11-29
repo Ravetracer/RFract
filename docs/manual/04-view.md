@@ -17,9 +17,23 @@
 | O | Orbit display on or off |
 | I | Julia preview inset on or off |
 
+### Top bar
+
+The buttons right of the menus switch the view tools on and off; the letter on each button is
+its key:
+
+- **Fly F**: fly mode.
+- **Orbit O**: orbit display.
+- **Julia preview I**: the Julia preview inset.
+- The framed field shows whether the selected layer is in **Mandelbrot** or **Julia** mode.
+  It is not a button: Julia mode needs a point, so press **J** with the cursor over the view
+  (or Alt+click).
+- **Animation**: the timeline below the view (keyframes, flight recording, export).
+- **Explore**: the explore lane below the view.
+
 ### Fly mode
 
-In fly mode (*View › Fly mode* or F) you fly through the fractal: hold the left mouse button
+In fly mode (**Fly** in the top bar, *View › Fly mode* or F) you fly through the fractal: hold the left mouse button
 to fly in toward the cursor, the right button to fly out; steer by moving the mouse. The
 speed builds up gently when you press a button and runs out gently when you let go, like a
 real drive. The mouse wheel sets the speed (zoom steps of two per second, shown at the bottom
@@ -75,7 +89,7 @@ inspector.
 
 ### Julia preview
 
-*View › Julia preview* (or **I**) shows a small Julia set of the point under the cursor in
+**Julia preview** in the top bar (or *View › Julia preview*, **I**) shows a small Julia set of the point under the cursor in
 the lower right corner of the view while you move the mouse over the Mandelbrot mode of the
 selected layer. It renders in the background with at most 1000 iterations and follows the
 cursor; the view does not move or zoom under the inset. Click the inset to open that Julia
@@ -83,7 +97,7 @@ set (like Alt+click).
 
 ## Orbit display
 
-*View › Orbit display* (or **O**) draws the orbit of the point under the cursor for the
+**Orbit** in the top bar (or *View › Orbit display*, **O**) draws the orbit of the point under the cursor for the
 selected layer: the point after the layer's transformations (the ring) and the values of *z*
 the formula goes through, joined by lines (the first 2000 values). The line at the top left
 tells whether the orbit escapes and after how many iterations, or that it stays inside, with

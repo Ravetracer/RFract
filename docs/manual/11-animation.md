@@ -3,7 +3,7 @@
 An animation moves from one **keyframe** to the next. A keyframe stores the whole document:
 the view, the layers with their formulas, colors, lights and effects. Between keyframes every
 number blends smoothly; texts and choices (a formula, a coloring method) change at the
-keyframe. The *Timeline* (View › Timeline) shows the animation below the view.
+keyframe. The *Timeline* (**Animation** in the top bar, or View › Timeline) shows the animation below the view.
 
 ![The timeline below the view: transport and time bar, keyframes, timing and sound; the explore lane at the bottom](images/timeline-explore.png)
 

@@ -4,6 +4,12 @@ User-visible changes per version. Versions are MAJOR.FEATURE.FIX (see AGENT.md).
 
 ## [Unreleased]
 
+### Added
+
+- Top bar buttons for fly mode, the orbit display, the Julia preview, the animation timeline
+  and the explore lane, each with its key, and a field that shows whether the selected layer
+  is in Mandelbrot or Julia mode (switch with J over the view).
+
 ## [1.2.1] - 2026-11-29
 
 ### Fixed
