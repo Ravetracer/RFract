@@ -4,6 +4,8 @@ User-visible changes per version. Versions are MAJOR.FEATURE.FIX (see AGENT.md).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-29
+
 ### Changed
 
 - RFract 1.0: the first full release; all stages of the plan are done.
