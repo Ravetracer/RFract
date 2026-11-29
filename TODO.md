@@ -279,7 +279,8 @@ Open points of the earlier stages (their notes below stay for the details).
   fractal formulas 98.9 %, colorings 90.4 %, transformations 97.9 %.
 - Open: `#skew`, `#calculationpurpose`, `srand`, image-sized arrays (whole-image
   accumulation), class libraries that are not in the database (`JLB_SwitchCombo`, …), the
-  ray tracers' huge object lists, loops that change which object a variable refers to.
+  ray tracers' huge object lists, loops that change which object a variable refers to;
+  FractInt's orbit, attractor, IFS and cellular types.
 - [ ] Optional: Cranelift JIT for the CPU path.
 
 ## Done in stage 3 (v0.4.0)
@@ -288,13 +289,13 @@ Open points of the earlier stages (their notes below stay for the details).
   classic fractal formulas 98.4 %, colorings 89.1 %, transformations 97.1 % compile and render.
 - FractInt: `.frm` files 98.6 % (orgform), 40 escape-time types, `.par` with palettes.
 - Formula folders, `.upr` import (all 1571 images open, 51.6 % without notes), formula editor.
-- Open: image-sized arrays (Buddhabrot-style accumulation over the whole image), assignments
-  inside expressions (FractInt), orbit/attractor/IFS/cellular FractInt types, color function
-  parameters (`color func` with merge modes), UFM user functions.
+- Assignments inside expressions, color function parameters (`color func` with merge modes)
+  and UFM user functions followed in stage 3b. Image-sized arrays and the orbit, attractor,
+  IFS and cellular FractInt types are open (see stage 3b).
 
 ## Open points from stage 2
 
-- Histogram coloring is missing (needs a pass over the whole image).
+- Histogram coloring: done in stage 10.
 - Post-transformations: done in stage 10.
 
 ## Open points from stage 1
