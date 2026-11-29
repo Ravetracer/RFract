@@ -1,0 +1,62 @@
+; From Gnofract 4D (https://github.com/fract4d/gnofract4d), formulas/xaos.cfrm,
+; commit f63418bf068d. Copyright (c) 1999-2025 Edwin Young, BSD license (see LICENSE).
+; Imported by tools/import_gnofract4d.py (family: XaoS).
+
+re_im_sin_re_2__angle {
+final:
+	float w = sin(imag(#z)/real(#z))*0.5
+	float b = (real(#z) * imag(#z)) / 256.0 + w
+	float g = (sin(real(#z) * real(#z)/2.0)+1.0) * 0.5 + w
+	float r = (sin(atan2(real(#z),imag(#z))*20.0) + 1.0) * 0.5 + w
+
+	if r > 1.0
+		r = 1.0
+	elseif r < 0.0
+		r = 0.0
+	endif
+
+	if g > 1.0
+		g = 1.0
+	elseif g < 0.0
+		g = 0.0
+	endif
+
+	if b > 1.0
+		b = 1.0
+	elseif b < 0.0
+		b = 0.0
+	endif
+
+	#color = rgb(r,g,b)
+
+}
+
+hsl {
+final:
+	float h
+	float s
+	float l
+	h = @hueFunc(#z) * 6.0
+	s = (@satFunc2(@satFunc(#z))+1)/2.0
+	l = @lumFunc2(@lumFunc(#z))
+
+	#color = hsl(h,s,l)
+default:
+float func hueFunc
+	default = real
+endfunc
+float func satFunc
+	default = real
+endfunc
+float func satFunc2
+	argtype = float
+	default = sin
+endfunc
+float func lumFunc
+	default = imag
+endfunc
+float func lumFunc2
+	argtype =float
+	default = cos
+endfunc
+}

@@ -266,8 +266,20 @@ fn coloring_formula(ui: &mut Ui, id: &str, c: &mut Coloring, actions: &mut Vec<A
                     c.density = 1.0;
                 }
             };
-            for e in lib.colorings().filter(|e| e.set != Set::User) {
+            for e in lib.colorings().filter(|e| e.set == Set::RFract) {
                 pick(ui, e);
+            }
+            // Bundled sets, one collapsible group per family.
+            for (family, list) in by_file(lib.colorings().filter(|e| e.set == Set::Gnofract4D)) {
+                egui::CollapsingHeader::new(format!("Gnofract 4D: {family} ({})", list.len()))
+                    .id_salt((id, "g4-coloring", family))
+                    .show(ui, |ui| {
+                        for e in list {
+                            pick(ui, e);
+                        }
+                    })
+                    .header_response
+                    .on_hover_text("Coloring formulas from Gnofract 4D (BSD license)");
             }
             // User colorings, one collapsible group per file.
             for (file, list) in by_file(lib.colorings().filter(|e| e.set == Set::User)) {
@@ -438,8 +450,17 @@ fn transform_list(ui: &mut Ui, id: &str, list: &mut Vec<TransformRef>, add_hint:
                 ui.close();
             }
         };
-        for e in lib.transforms().filter(|e| e.set != Set::User) {
+        for e in lib.transforms().filter(|e| e.set == Set::RFract) {
             add(ui, e);
+        }
+        for (family, list) in by_file(lib.transforms().filter(|e| e.set == Set::Gnofract4D)) {
+            ui.menu_button(format!("Gnofract 4D: {family} ({})", list.len()), |ui| {
+                for e in list {
+                    add(ui, e);
+                }
+            })
+            .response
+            .on_hover_text("Transformations from Gnofract 4D (BSD license)");
         }
         for (file, list) in by_file(lib.transforms().filter(|e| e.set == Set::User)) {
             ui.menu_button(format!("{file} ({})", list.len()), |ui| {

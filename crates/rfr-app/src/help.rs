@@ -100,7 +100,9 @@ fn about(ui: &mut egui::Ui) {
     ui.horizontal_wrapped(|ui| {
         ui.label("Built-in formulas from");
         ui.hyperlink_to("FractalPark", "https://github.com/noodle-bag/fractalpark");
-        ui.label("(MIT license).");
+        ui.label("(MIT license) and");
+        ui.hyperlink_to("Gnofract 4D", "https://github.com/fract4d/gnofract4d");
+        ui.label("(BSD license, Edwin Young).");
     });
     ui.label("Intel Open Image Denoise and oneTBB (Apache License 2.0).");
     ui.label(RichText::new("License texts: THIRD_PARTY_NOTICES.md in the program folder.").color(theme::TEXT_MUTED));

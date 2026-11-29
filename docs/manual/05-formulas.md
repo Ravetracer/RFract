@@ -1,7 +1,7 @@
 # Formulas
 
 A formula describes one iteration step: how *z* changes from one step to the next, where it
-starts and when it has escaped (the bailout condition). RFract ships 566 formulas:
+starts and when it has escaped (the bailout condition). RFract ships 614 formulas:
 
 - **RFract** (23): Mandelbrot (integer powers), Multibrot (real powers), Burning Ship, Tricorn,
   Celtic, Buffalo, Perpendicular Mandelbrot, Phoenix, Lambda, Magnet I and II, Newton, Nova,
@@ -16,6 +16,14 @@ starts and when it has escaped (the bailout condition). RFract ships 566 formula
   (MIT license), grouped into families such as algebraic powers, transcendental functions,
   function compositions, rational functions, orbit memory, folded absolute values and root
   finding.
+- **Gnofract 4D** (48): the formulas of the open source program Gnofract 4D (BSD license):
+  *Standard* (Mandelbrot and its relatives, Barnsley, Buffalo, Burning Ship, Lambda, Magnet,
+  Newton, Nova, Tetrate, Chebyshev, cubic connectedness locus), *Experiments* (Gravitybrots,
+  glitches, Taylor series, warped and damped sets) and *FractInt built-ins* (the fn types).
+  Gnofract 4D views every formula in four dimensions; RFract shows its two main planes: the
+  Mandelbrot plane and, with Julia mode, the Julia sets. *Start value* is the start of *z*
+  in Mandelbrot mode (Gnofract 4D's z and w coordinates). Newton and Newton_exp are Julia
+  formulas with the constant as a parameter.
 
 ![Burning Ship](images/example-burning-ship.jpg)
 
@@ -62,6 +70,8 @@ RFract reads formulas in three languages:
   (`formulas/rfract/rfract.ufm` in the source code).
 - **FractalPark FRM-like v1** (`.frm` with the `; @language: frm-like/1` header): the language
   of the bundled FractalPark formulas.
+- The bundled Gnofract 4D formulas are written in UFM syntax (converted from Gnofract 4D's
+  language when they were imported); `cmag(z)` is the squared magnitude, like `|z|`.
 - **FractInt formulas** (`.frm`): `name { init : loop, bailout }`, with FractInt's predefined
   names and functions. A symmetry after the name (`Mandelbrot(XAXIS)`) is ignored.
 

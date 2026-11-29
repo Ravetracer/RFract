@@ -4,6 +4,12 @@ User-visible changes per version. Versions are MAJOR.FEATURE.FIX (see AGENT.md).
 
 ## [Unreleased]
 
+### Added
+
+- 86 formulas from Gnofract 4D (BSD license): 48 fractal formulas (*Gnofract 4D* in the
+  formula browser, with Julia mode and a start value), 36 coloring formulas and 2
+  transformations (grouped in their menus). New function `cmag` (squared magnitude).
+
 ### Changed
 
 - Exports above 2048 pixels (4K, 8K, animation frames): the glows and lens flares of light

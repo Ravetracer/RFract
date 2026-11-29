@@ -1,0 +1,496 @@
+; From Gnofract 4D (https://github.com/fract4d/gnofract4d), formulas/experiments.cfrm,
+; commit f63418bf068d. Copyright (c) 1999-2025 Edwin Young, BSD license (see LICENSE).
+; Imported by tools/import_gnofract4d.py (family: Experiments).
+
+Direct Decomposition {
+; 4-way decomposition using a direct coloring algorithm
+; tends to get a bit blurry as you zoom further in
+init:
+int cq1
+int cq2
+int cq3
+int cq4
+loop:
+int q = 0
+if(real(#z) < 0.0) 
+	q = 1
+endif
+if(imag(#z) < 0.0) 
+	q = q + 2
+endif
+if q == 0
+   cq1 = cq1 + 1
+elseif q == 1
+   cq2 = cq2 + 1
+elseif q == 2
+   cq3 = cq3 + 1
+else
+   cq4 = cq4 + 1
+endif
+final:
+#color = @c1 * (cq1/#numiter) + @c2 * (cq2/#numiter) + @c3 * (cq3/#numiter) + @c4 * (cq4/#numiter)
+default:
+color param c1
+	default = rgb(1.0,0.0,0.0)
+endparam
+color param c2
+	default = rgb(0.0,1.0,0.0)
+endparam
+color param c3
+	default = rgb(0.0,0.0,1.0)
+endparam
+color param c4
+	default = rgb(0.0,0.0,0.0)
+endparam
+}
+
+Hot And Cold {
+; 2 colors - on each orbit, the closer we are to 0, the more hot,
+; the closer we are to bailout, the more cold. Compute an average over
+; all iterations 
+
+init:
+float dist=0.0
+int closecalls=0
+int farcalls=0
+loop:
+dist = |#z|
+if dist < @closedist
+   closecalls = closecalls + 1
+elseif @bailout - dist < @fardist
+   farcalls = farcalls + 1
+endif
+final:
+#color = @hotcolor * (closecalls/#numiter) + @coldcolor * (farcalls/#numiter)
+default:
+float param fardist
+	default = 1.0
+endparam
+float param closedist
+	default = 0.2
+endparam
+float param bailout
+	default = 4.0
+endparam
+color param hotcolor
+	default = rgb(0.97, 0.43, 0.01)
+endparam
+color param coldcolor
+	default = rgb(0.49, 0.79, 0.96)
+endparam
+}
+
+Hot And Cold 2 {
+; 2 colors - on each orbit, the closer we are to 0, the more hot,
+; the closer we are to bailout, the more cold. Compute an average over
+; all iterations 
+
+init:
+float dist=0.0
+color thecolor = @startcolor
+loop:
+dist = |#z|
+if dist < @closedist
+
+   thecolor = compose(thecolor, blend(@hotcolor, @mergemode(thecolor, @hotcolor), 1.0), @mergeopacity)   
+elseif @bailout - dist < @fardist
+   thecolor = compose(thecolor, blend(@coldcolor, @mergemode(thecolor, @coldcolor), 1.0), @mergeopacity)   
+
+endif
+final:
+#color = thecolor
+default:
+float param fardist
+	default = 1.0
+endparam
+float param closedist
+	default = 0.2
+endparam
+float param bailout
+	default = 4.0
+endparam
+color param hotcolor
+	default = rgb(0.97, 0.43, 0.01)
+endparam
+color param coldcolor
+	default = rgb(0.49, 0.79, 0.96)
+endparam
+color param startcolor
+	default = rgb(1.0, 1.0, 1.0)
+endparam
+
+color func mergemode
+  caption = "Color Merge"
+  default = mergenormal()
+  hint = "This chooses the merge mode used to blend colors at each iteration."
+endfunc
+
+param mergeopacity
+  caption = "Trap Merge Opacity"
+  default = 0.2
+  hint = "Sets the opacity of each trap shape. Even if you set this value to 1 \
+        (forcing all traps to be fully opaque) you can still control opacity \
+        using the alpha channel in the gradient."
+endparam
+
+}
+
+velocity {
+init:
+complex oldz = 0.0
+float speed = 0.0
+loop:
+	speed = |#z - oldz|
+	oldz = #z
+final:
+	#index = log(speed)
+}
+
+final_position {
+final:
+	#index = real(#z) * imag(#z) + real(#z) + imag(#z)
+default:
+}
+
+Signs {
+; based on when sign changes occur for x or y parts of z
+init:
+complex lastz = (-1,-1)
+
+int min_iter_x = 0
+int max_iter_x = 0
+int min_iter_y = 0
+int max_iter_y = 0
+
+loop:
+if real(#z) * real(lastz) < 0 
+   max_iter_x = #numiter
+endif
+if imag(#z) * imag(lastz) < 0 
+   max_iter_y = #numiter
+endif
+lastz = #z
+final: 
+if @sign_type == "x iter" 
+    #index = max_iter_x/256.0
+elseif @sign_type == "y iter"
+    #index = max_iter_y/256.0
+endif 
+default:
+param sign_type
+	default = 0
+	enum = "x iter" "y iter"
+endparam
+}
+
+Direct Signs {
+; based on when sign changes occur for x or y parts of z
+init:
+color thecolor = @startcolor
+color thiscolor
+complex lastz = (-1,-1)
+
+loop:
+bool update_color = false
+float offset = 0.0
+float dist = 0.0
+if @xpos && real(#z) > 0 && real(lastz) < 0
+   dist = | real(#z) - real(lastz)|
+   update_color = true
+endif
+if @xneg && real(#z) < 0 && real(lastz) > 0
+   dist = | real(#z) - real(lastz)|
+   offset = 0.25
+   update_color = true
+endif
+if @ypos && imag(#z) > 0 && imag(lastz) < 0
+   dist = | imag(#z) - imag(lastz)|
+   thiscolor = gradient(#numiter/#maxiter)
+   offset = 0.5
+   update_color = true
+endif
+if @yneg && imag(#z) < 0 && imag(lastz) > 0
+   dist = | imag(#z) - imag(lastz)|
+   thiscolor = gradient(#numiter/#maxiter)
+   offset = 0.75
+   update_color = true
+endif
+
+if ! @offset 
+	offset = 0.0
+endif
+if update_color
+   float pos
+   if @colortype == "iter"
+	pos = (#numiter/#maxiter + offset) % 1.0
+   elseif @colortype == "distance"
+        pos = (dist/@bailout * 2.0 + offset) % 1.0
+   endif
+   thiscolor = gradient(pos)
+   thecolor = compose(thecolor, blend(thiscolor, @mergemode(thecolor, thiscolor), 1.0), @mergeopacity)   
+endif
+lastz = #z
+
+final: 
+#color = thecolor
+default:
+color param startcolor
+	default = rgb(1.0, 1.0, 1.0)
+endparam
+
+param colortype
+	enum = "iter" "distance"
+endparam
+
+float param bailout
+	default = 4.0
+endparam
+
+bool param xpos
+	default = true
+	hint = "Capture color when x becomes positive"
+endparam
+
+bool param xneg
+	default = true
+	hint = "Capture color when x becomes negative"
+endparam
+
+bool param ypos
+	default = true
+	hint = "Capture color when y becomes positive"
+endparam
+
+bool param yneg
+	default = true
+	hint = "Capture color when y becomes negative"
+endparam
+
+bool param offset
+	default = false
+endparam
+
+color func mergemode
+  caption = "Color Merge"
+  default = mergenormal()
+  hint = "This chooses the merge mode used to blend colors at each iteration."
+endfunc
+
+param mergeopacity
+  caption = "Trap Merge Opacity"
+  default = 0.2
+  hint = "Sets the opacity of each trap shape. Even if you set this value to 1 \
+        (forcing all traps to be fully opaque) you can still control opacity \
+        using the alpha channel in the gradient."
+endparam
+}
+
+angular_velocity {
+init:
+complex oldz = 0.0
+float speed = 0.0
+float oldspeed = 0.0
+loop:
+	oldspeed = speed
+	speed = atan2(#z) - atan2(oldz)
+	oldz = #z
+final:
+	if speed < 0
+	speed = speed + #pi * 2.0
+	endif
+	if oldspeed < 0
+	oldspeed = oldspeed + #pi * 2.0
+	endif 
+	float factor = @bailout/(|#z| + 1.0e-9)	
+	#index = #numiter + speed * factor ; + oldspeed * (1.0 - factor)
+default:
+float param @bailout
+	default = 4.0
+endparam
+}
+
+spin {
+init:
+
+float dist=0.0
+color thecolor = @startcolor
+complex oldz
+loop:
+float angle = atan2(#z - oldz)
+if angle < @anticlockwise_speed
+   thecolor = compose(thecolor, blend(@anticlockwise_color, @mergemode(thecolor, @anticlockwise_color), 1.0), @mergeopacity)   
+elseif angle > @clockwise_speed
+   thecolor = compose(thecolor, blend(@clockwise_color, @mergemode(thecolor, @clockwise_color), 1.0), @mergeopacity)   
+endif
+oldz = #z
+final:
+#color = thecolor
+
+default:
+float param clockwise_speed
+	default = 3.0
+endparam
+float param anticlockwise_speed
+	default = -3.0
+endparam
+color param clockwise_color
+	default = rgb(0.97, 0.43, 0.01)
+endparam
+color param anticlockwise_color
+	default = rgb(0.49, 0.79, 0.96)
+endparam
+color param startcolor
+	default = rgb(1.0, 1.0, 1.0)
+endparam
+
+color func mergemode
+  caption = "Color Merge"
+  default = mergenormal()
+  hint = "This chooses the merge mode used to blend colors at each iteration."
+endfunc
+
+param mergeopacity
+  caption = "Trap Merge Opacity"
+  default = 0.2
+  hint = "Sets the opacity of each trap shape. Even if you set this value to 1 \
+        (forcing all traps to be fully opaque) you can still control opacity \
+        using the alpha channel in the gradient."
+endparam
+}
+
+cumulative_1 {
+init:
+complex oldz = 0.0
+float speed = 0.0
+float oldspeed = 0.0
+loop:
+	oldspeed = speed
+	speed = |#z - oldz|
+	oldz = #z
+final:
+	float factor = 4.0/|#z|
+	#index = oldspeed * (1.0 - factor) + factor * speed
+default:
+float param dampfactor
+	default = 0.99
+endparam
+}
+
+dca {
+final:
+	#color = rgb(1,1,1)
+}
+
+dca2 {
+final: 
+float ed = @bailout/(|#z| + 1.0e-9) 
+float index = (#numiter + ed) / 256.0
+#color = gradient(index)
+default:
+float param bailout
+	default = 4.0
+endparam
+}
+
+logmap {
+; fairly close to match Fractint logmap feature
+init:
+int lf = @n
+if lf == 0
+    lf = 1
+endif
+float mlf = 256
+if lf == 0
+    mlf = mlf - 2
+else
+    mlf = mlf -1
+endif
+float maxltsize = #maxiter
+mlf = mlf / log(maxltsize - lf)
+final:
+int cnum
+int citer = #numiter + 1
+if @n > 0
+   if citer <= lf
+	cnum = 1
+   elseif((citer - lf) / log(citer - lf) <= mlf)
+        if @save_release < 2002
+           cnum = citer - lf
+           if lf != 0
+               cnum = cnum + 1
+           endif
+        else
+           cnum = citer - lf
+        endif
+   else
+       cnum = trunc(mlf * log(citer - lf) + 1.0)
+   endif
+endif
+#index = cnum / 255.0
+default:
+int param n
+	default = 1
+endparam
+}
+
+Periodicity {
+; various options based on finding the period of the point's orbit
+init:
+complex orbit[#maxiter]
+
+loop:
+	orbit[#numiter] = #z
+final:
+	int loop_end = 1
+	int loop_begin
+	bool outer_loop_flag = True
+	while outer_loop_flag
+		loop_begin = 0
+		endz = orbit[loop_end]
+		bool carry_on = True
+		bool found_orbit = False
+		while carry_on
+			float dist = |endz - orbit[loop_begin]|
+			if dist < @epsilon ; found a loop
+			    carry_on = False
+			    found_orbit = True
+			else
+			    loop_begin = loop_begin + 1
+			    if loop_begin >= loop_end - 1
+				carry_on = False
+			    endif
+			endif
+		endwhile
+		if found_orbit
+		    outer_loop_flag = False
+		else
+		    if loop_end >= #numiter
+		        outer_loop_flag = False
+		    else
+                        loop_end = loop_end + 1
+		    endif
+                endif
+	endwhile
+	if found_orbit
+	    if @mode == "loop start"
+	        #index = loop_begin/256.0
+            elseif @mode == "loop length"
+	        #index = (loop_end - loop_begin) / 16.0
+            elseif @mode == "loop start mag"
+                #index = |orbit[loop_begin]|
+	    elseif @mode == "loop dist"
+                #index = |orbit[loop_begin] - orbit[0]|
+            endif
+	else
+	    #index = 0.0
+	endif
+default:
+float param epsilon
+	default = 0.0000001
+endparam
+param mode
+	default = 0
+	enum = "loop start" "loop length" "loop start mag" "loop dist"
+endparam
+	
+}

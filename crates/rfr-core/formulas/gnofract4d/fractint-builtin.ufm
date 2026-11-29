@@ -1,0 +1,287 @@
+; From Gnofract 4D (https://github.com/fract4d/gnofract4d), formulas/fractint-builtin.frm,
+; commit f63418bf068d. Copyright (c) 1999-2025 Edwin Young, BSD license (see LICENSE).
+; Imported by tools/import_gnofract4d.py (family: FractInt built-ins).
+
+cmplxmarksjul {
+init:
+  complex gf4d_zw = @gf4d_start
+  if !#ismand
+    gf4d_zw = #pixel
+  endif
+	z = gf4d_zw
+loop:
+	z = (#c ^ (@exp - 1) )* z*z + #c
+bailout:
+	@bailfunc(z) < @bailout
+default:
+  center = (0, 0)
+  magn = 1.33333
+  complex param gf4d_start
+    caption = "Start value"
+    default = (0, 0)
+    hint = "The start value of z in Mandelbrot mode"
+  endparam
+float param bailout
+	default = 4.0
+endparam
+complex param exp
+	default = 1.0
+endparam
+float func bailfunc
+	default = cmag
+endfunc
+}
+
+fn(z)+fn(pix) {
+; to my mind this looks better with just z = gf4d_zw as init, 
+; but this is for fractint compat
+init:
+  complex gf4d_zw = @gf4d_start
+  if !#ismand
+    gf4d_zw = #pixel
+  endif
+	z = gf4d_zw + #c
+loop:
+	z = @fn1(z) + @factor * @fn2(#c)
+bailout:
+	@bailfunc(z) < @bailout
+default:
+  center = (0, 0)
+  magn = 1.33333
+  complex param gf4d_start
+    caption = "Start value"
+    default = (0, 0)
+    hint = "The start value of z in Mandelbrot mode"
+  endparam
+float param bailout
+	default = 64.0
+endparam
+complex param factor
+	default = (1.0, 0.0)
+endparam
+complex func fn1
+	default = sin
+endfunc
+complex func fn2
+	default = sqr
+endfunc
+float func bailfunc
+	default = cmag
+endfunc
+}
+
+fn(z*z) {
+init:
+  complex gf4d_zw = @gf4d_start
+  if !#ismand
+    gf4d_zw = #pixel
+  endif
+	z = #c
+loop:
+	z = @fn1(z*z) + gf4d_zw
+bailout:
+	@bailfunc(z) < @bailout
+default:
+  center = (0, 0)
+  magn = 1.33333
+  complex param gf4d_start
+    caption = "Start value"
+    default = (0, 0)
+    hint = "The start value of z in Mandelbrot mode"
+  endparam
+float param bailout
+	default = 4.0
+endparam
+complex func fn1
+	default = sin
+endfunc
+float func bailfunc
+	default = cmag
+endfunc
+}
+
+fn*fn {
+init:
+  complex gf4d_zw = @gf4d_start
+  if !#ismand
+    gf4d_zw = #pixel
+  endif
+	z = #c
+loop:
+	z = @fn1(z) * @fn2(z) + gf4d_zw
+bailout:
+	@bailfunc(z) < @bailout
+default:
+  center = (0, 0)
+  magn = 1.33333
+  complex param gf4d_start
+    caption = "Start value"
+    default = (0, 0)
+    hint = "The start value of z in Mandelbrot mode"
+  endparam
+float param bailout
+	default = 64.0
+endparam
+complex func fn1
+	default = sin
+endfunc
+complex func fn2
+	default = sqr
+endfunc
+float func bailfunc
+	default = cmag
+endfunc
+}
+
+fn*z+z {
+init:
+  complex gf4d_zw = @gf4d_start
+  if !#ismand
+    gf4d_zw = #pixel
+  endif
+	z = #c
+loop:
+	z = @p1*@fn1(z)*z + @p2*z + gf4d_zw
+bailout:
+	@bailfunc(z) < @bailout
+default:
+  center = (0, 0)
+  magn = 1.33333
+  complex param gf4d_start
+    caption = "Start value"
+    default = (0, 0)
+    hint = "The start value of z in Mandelbrot mode"
+  endparam
+float param bailout
+	default = 64.0
+endparam
+complex func fn1
+	default = sin
+endfunc
+complex func fn2
+	default = sqr
+endfunc
+float func bailfunc
+	default = cmag
+endfunc
+param p1
+	default= (1.0,0.0)
+endparam
+param p2
+	default= (1.0,0.0)
+endparam
+
+}
+
+fn+fn {
+init:
+  complex gf4d_zw = @gf4d_start
+  if !#ismand
+    gf4d_zw = #pixel
+  endif
+	z = #c
+loop:
+	z2 = z
+	z = @fn1(z2) + @fn2(z2) + gf4d_zw
+bailout:
+	@bailfunc(z) < @bailout
+default:
+  center = (0, 0)
+  magn = 1.33333
+  complex param gf4d_start
+    caption = "Start value"
+    default = (0, 0)
+    hint = "The start value of z in Mandelbrot mode"
+  endparam
+float param bailout
+	default = 64.0
+endparam
+complex func fn1
+	default = sin
+endfunc
+complex func fn2
+	default = sqr
+endfunc
+float func bailfunc
+	default = cmag
+endfunc
+}
+
+julfn+exp {
+init:
+	z = #c
+loop:
+	z = @fn1(z) + exp(z) + @c
+bailout:
+	@bailfunc(z) < @bailout
+default:
+  center = (0, 0)
+  magn = 1.33333
+float param bailout
+	default = 4.0
+endparam
+float func bailfunc
+	default = cmag
+endfunc
+complex param c
+	default = (0, 0)
+endparam
+complex func fn1
+	default = sin
+endfunc
+}
+
+julfn+zsqrd {
+init:
+	z = #c
+loop:
+	z = @fn1(z) + sqr(z) + @c
+bailout:
+	@bailfunc(z) < @bailout
+default:
+  center = (0, 0)
+  magn = 1.33333
+float param bailout
+	default = 4.0
+endparam
+float func bailfunc
+	default = cmag
+endfunc
+complex func fn1
+	default = sin
+endfunc
+complex param c
+	default = (-0.5, 0.5)
+endparam
+}
+
+julia(fn||fn) {
+init:
+	z = #c
+loop:
+	if |z| < @shift
+		z = @fn1(z) + @c
+	else
+		z = @fn2(z) + @c
+	endif
+bailout:
+	@bailfunc(z) < @bailout
+default:
+  center = (0, 0)
+  magn = 1.33333
+float param bailout
+	default = 64.0
+endparam
+float func bailfunc
+	default = cmag
+endfunc
+float param shift
+	default= 8.0
+endparam
+complex func fn1
+	default = sin
+endfunc
+complex param c
+	default = (0, 0)
+endparam
+}

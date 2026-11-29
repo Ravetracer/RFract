@@ -5,7 +5,7 @@
 
 use egui::{RichText, Ui};
 use rfr_core::doc::{Document, LayerKind};
-use rfr_core::formula::library::{Entry, Set, library};
+use rfr_core::formula::library::{Entry, Library, Set, library};
 
 use crate::layers::{Selection, target, target_mut};
 use crate::{icons, theme};
@@ -24,6 +24,43 @@ pub struct Browser {
 
 fn matches(e: &Entry, q: &str) -> bool {
     q.is_empty() || e.title.to_lowercase().contains(q) || e.family.to_lowercase().contains(q) || e.id.to_lowercase().contains(q)
+}
+
+/// A bundled set with one collapsible group per family; the picked formula's id.
+fn set_group(ui: &mut Ui, lib: &Library, set: Set, salt: &str, hint: &str, q: &str, current: &str) -> Option<String> {
+    let mut families: Vec<&str> = lib.usable().filter(|e| e.set == set).map(|e| e.family.as_str()).collect();
+    families.sort();
+    families.dedup();
+    let total = lib.usable().filter(|e| e.set == set && matches(e, q)).count();
+    if total == 0 {
+        return None;
+    }
+    let mut picked = None;
+    egui::CollapsingHeader::new(RichText::new(format!("{} ({total})", set.label())).strong())
+        .id_salt(salt)
+        .default_open(true)
+        .show(ui, |ui| {
+            for fam in families {
+                let mut list: Vec<&Entry> = lib.usable().filter(|e| e.set == set && e.family == fam && matches(e, q)).collect();
+                if list.is_empty() {
+                    continue;
+                }
+                list.sort_by_key(|e| e.title.to_lowercase());
+                egui::CollapsingHeader::new(format!("{fam} ({})", list.len()))
+                    .id_salt(("fam", salt, fam, q.is_empty()))
+                    .default_open(!q.is_empty())
+                    .show(ui, |ui| {
+                        for e in list {
+                            if item(ui, e, current) {
+                                picked = Some(e.id.clone());
+                            }
+                        }
+                    });
+            }
+        })
+        .header_response
+        .on_hover_text(hint);
+    picked
 }
 
 fn item(ui: &mut Ui, e: &Entry, current: &str) -> bool {
@@ -107,36 +144,13 @@ impl Browser {
                         }
                     });
             }
-            let mut families: Vec<&str> = lib.usable().filter(|e| e.set == Set::FractalPark).map(|e| e.family.as_str()).collect();
-            families.sort();
-            families.dedup();
-            let total = lib.usable().filter(|e| e.set == Set::FractalPark && matches(e, &q)).count();
-            if total > 0 {
-                egui::CollapsingHeader::new(RichText::new(format!("FractalPark ({total})")).strong())
-                    .id_salt("set-fractalpark")
-                    .default_open(true)
-                    .show(ui, |ui| {
-                        for fam in families {
-                            let mut list: Vec<&Entry> =
-                                lib.usable().filter(|e| e.set == Set::FractalPark && e.family == fam && matches(e, &q)).collect();
-                            if list.is_empty() {
-                                continue;
-                            }
-                            list.sort_by_key(|e| e.title.to_lowercase());
-                            egui::CollapsingHeader::new(format!("{fam} ({})", list.len()))
-                                .id_salt(("fam", fam, q.is_empty()))
-                                .default_open(!q.is_empty())
-                                .show(ui, |ui| {
-                                    for e in list {
-                                        if item(ui, e, &current) {
-                                            picked = Some(e.id.clone());
-                                        }
-                                    }
-                                });
-                        }
-                    })
-                    .header_response
-                    .on_hover_text("Formulas from the FractalPark project (MIT license)");
+            for (set, salt, hint) in [
+                (Set::FractalPark, "set-fractalpark", "Formulas from the FractalPark project (MIT license)"),
+                (Set::Gnofract4D, "set-gnofract4d", "Formulas from Gnofract 4D (BSD license); Julia mode gives each one's Julia sets"),
+            ] {
+                if let Some(id) = set_group(ui, &lib, set, salt, hint, &q, &current) {
+                    picked = Some(id);
+                }
             }
             let key = (rfr_core::formula::library::generation(), q.clone());
             if self.user_groups.as_ref().is_none_or(|(k, _)| *k != key) {

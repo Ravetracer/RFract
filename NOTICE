@@ -9,7 +9,8 @@ Parts of the code come from RWildFire and RMandelbulb3D by the same author and a
 under the same license.
 
 RFract bundles the published formula library of FractalPark
-(https://github.com/noodle-bag/fractalpark, MIT license). Release packages include Intel Open
+(https://github.com/noodle-bag/fractalpark, MIT license) and formulas of Gnofract 4D
+(https://github.com/fract4d/gnofract4d, BSD license, Copyright (c) 1999-2025 Edwin Young). Release packages include Intel Open
 Image Denoise (Apache License 2.0) and oneTBB (Apache
 License 2.0); their license files are in the folder oidn-license of each package.
 

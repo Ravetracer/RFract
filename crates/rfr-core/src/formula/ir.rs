@@ -121,7 +121,7 @@ pub enum Func {
 
 impl Func {
     /// Functions that can fill a function parameter (unary, complex in and out).
-    pub const UNARY: [(&'static str, Func); 36] = [
+    pub const UNARY: [(&'static str, Func); 37] = [
         ("abs", Func::Abs),
         ("sqr", Func::Sqr),
         ("sqrt", Func::Sqrt),
@@ -155,6 +155,8 @@ impl Func {
         ("real", Func::Real),
         ("imag", Func::Imag),
         ("cabs", Func::Cabs),
+        // Squared magnitude (the bailout function of the Gnofract 4D formulas).
+        ("cmag", Func::Norm),
         ("noise", Func::Noise),
         ("perlin", Func::Perlin),
         ("voronoi", Func::Voronoi),

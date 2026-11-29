@@ -43,6 +43,8 @@ Status: all stages done; released as 1.0.0.
 | UFM formula database in `_dev/` | ~1140 coloring, ~480 transformation and several thousand fractal entries in 379 files; 328 files use no class imports (classic style). `common.ulb` is present; the base class library `Standard.ulb` is not public and must be re-created. Test corpus for the language compiler, never committed. |
 | `_dev/frasrc-20.04p14` | FractInt 20.4 source ("copyrighted freeware"): reference for built-in fractal types, `.frm`/`.par`/`.map`/`.ifs`/`.l` formats, guessing/boundary tracing. Read for algorithms, do not copy code. Never committed. |
 | `crates/rfr-core/formulas/fractalpark` | **Bundled.** FractalPark's published formula library (534 Definitions in FRM-like v1, MIT, after FractalPark's own rights review: 339 independent rewrites, 106 adaptations, 89 own). Names, families, parameters and a default view per formula in `index.json`. Updated by `tools/import_fractalpark.py`; never copy its unpublished candidate folders or held GPL rows. |
+| `crates/rfr-core/formulas/gnofract4d` | **Bundled.** Gnofract 4D's own formula files (BSD), converted to UFM syntax for RFract's Julia mode by `tools/import_gnofract4d.py`; `SOURCE.md` lists commit, counts and the entries left out (other authors, missing features). |
+| `_dev/gnofract4d` | Gnofract 4D checkout (source of the import). |
 | `_dev/fractalpark` | FractalPark checkout: the FRM-like v1 spec (`docs/specs/frm-like-language-v1.md`, `docs/manuals/frm-like-v1.md`), stdlib semantics and its renderer as a behavior reference. |
 | `_dev/fract4d-formulas` | fract4d/formulas: the repository is MIT, but every formula file is in `orgform/`, which its README excludes from the MIT license (FractInt collection ORGFORM.ZIP, copyright unclear). **Not bundled**: test corpus for the FractInt front end, user import only. |
 | Gnofract 4D `formulas/` (github.com/fract4d/gnofract4d) | Program is BSD-licensed since 2.0 (GPL before). `gf4d.frm`, `gf4d.cfrm`, `gf4d.uxf`, `standard.ucl`, `fractint-builtin.frm` (FractInt built-in types written as formulas) are bundling candidates after a per-file header check. |
@@ -449,7 +451,8 @@ The open points the earlier stages left, in this order:
   THIRD_PARTY_NOTICES.md (shipped in every package) and Help › About. Every formula keeps its
   origin (set, source revision) in the library so the browser can show it.
   - Bundled: FractalPark published set (MIT).
-  - Candidate: Gnofract 4D formulas (BSD, check each file header first).
+  - Bundled: Gnofract 4D formulas (BSD; only the files written for Gnofract 4D, entries credited
+    to other authors left out, `formulas/gnofract4d/SOURCE.md`).
   - Not bundled: fract4d/formulas `orgform/` (excluded from its MIT license, rights unclear),
     UFM formula database, FractInt files – user imports and local test corpora only.
 - UFM formula files belong to their authors: not bundled; RFract imports them from the user's

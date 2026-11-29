@@ -22,6 +22,8 @@ order (the arrows change the order, the checkbox switches one off).
 
 ![Droste spiral of the Mandelbrot set](images/example-droste.jpg)
 
+The menu also holds Gnofract 4D's *Inverse* (1/z) and *XFlip* (mirror on the y axis).
+
 Transformations are formulas in UFM syntax (`formulas/rfract/rfract.uxf` in the source code):
 the `transform:` section changes `#pixel`; setting `#solid = true` leaves the point
 transparent.

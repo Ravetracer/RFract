@@ -1,0 +1,558 @@
+; From Gnofract 4D (https://github.com/fract4d/gnofract4d), formulas/experiments.frm,
+; commit f63418bf068d. Copyright (c) 1999-2025 Edwin Young, BSD license (see LICENSE).
+; Imported by tools/import_gnofract4d.py (family: Experiments).
+
+WarpTest {
+init:
+	z = @p1
+loop:
+	z = z*z + #c
+bailout:
+	|z| < 4.0
+default:
+  center = (0, 0)
+  magn = 1.33333
+}
+
+C6 group{
+x=real(pixel), y=imag(pixel), v=p1
+x1=x2=y1=y2=v1=v2=0:
+    a1 = x1^2+ x2^2+2*y1*v1+2*y2*v2
+    a2 = 2*x1*x2+2*y1*v2+2*y2*v1
+    b1 = 2*x1*y1+2*x2*y2+v1^2+v2^2
+    b2 = 2*x1*y2+2*x2*y1+2*v1*v2
+    c1 = 2*x1*v1+2*x2*v2+y1^2+y2^2
+    c2 = 2*x1*v2+2*x2*v1+2*y1*y2
+    x1=a1+x, x2=a2-x
+    y1=b1+y, y2=b2-y
+    v1=c1+v, v2=c2-v
+    z = (x1-x2)^2 + (y1-y2)^2+ (v1-v2)^2
+z < 1000  }
+
+General Burning Ship {
+init:
+  complex gf4d_zw = @gf4d_start
+  if !#ismand
+    gf4d_zw = #pixel
+  endif
+	z = gf4d_zw
+loop:
+	z = abs(z)
+	z = @fn1(z*z) + #c
+bailout: 
+	@bailfunc(z) < @bailout
+default:
+  center = (0, 0)
+  magn = 1.33333
+  complex param gf4d_start
+    caption = "Start value"
+    default = (0, 0)
+    hint = "The start value of z in Mandelbrot mode"
+  endparam
+float param bailout
+	default = 4.0
+endparam
+float func bailfunc
+	default = cmag
+endfunc
+xycenter = (-0.5,-0.5)
+}
+
+Gravitybrot1 {
+init:
+  complex gf4d_zw = @gf4d_start
+  if !#ismand
+    gf4d_zw = #pixel
+  endif
+	z = gf4d_zw
+loop:
+	z = z*z + #c
+	dz = @g / sqr(|z|)
+	z = z - dz
+bailout:
+	@bailfunc(z) < @bailout
+default:
+  center = (0, 0)
+  magn = 1.33333
+  complex param gf4d_start
+    caption = "Start value"
+    default = (0, 0)
+    hint = "The start value of z in Mandelbrot mode"
+  endparam
+float param g
+	default = 1.0e-6
+endparam
+float func bailfunc
+	default = cmag
+endfunc
+float param bailout
+	default = 4.0
+endparam
+}
+
+Gravitybrot2 {
+init:
+  complex gf4d_zw = @gf4d_start
+  if !#ismand
+    gf4d_zw = #pixel
+  endif
+	z = gf4d_zw
+loop:
+	z = z*z + #c
+	dz = (z/|z| * @g) / sqr(|z|)
+	z = z - dz
+bailout:
+	@bailfunc(z) < @bailout
+default:
+  center = (0, 0)
+  magn = 1.33333
+  complex param gf4d_start
+    caption = "Start value"
+    default = (0, 0)
+    hint = "The start value of z in Mandelbrot mode"
+  endparam
+float param g
+	default = 1.0e-6
+endparam
+float func bailfunc
+	default = cmag
+endfunc
+float param bailout
+	default = 4.0
+endparam
+}
+
+Gravitybrot3 {
+init:
+  complex gf4d_zw = @gf4d_start
+  if !#ismand
+    gf4d_zw = #pixel
+  endif
+	z = gf4d_zw
+loop:
+	z = z*z + #c
+	dz = (z/|z| * @g) / @gravfunc(|z|)
+	z = z - dz
+bailout:
+	@bailfunc(z) < @bailout
+default:
+  center = (0, 0)
+  magn = 1.33333
+  complex param gf4d_start
+    caption = "Start value"
+    default = (0, 0)
+    hint = "The start value of z in Mandelbrot mode"
+  endparam
+float param g
+	default = 1.0e-6
+endparam
+float func bailfunc
+	default = cmag
+endfunc
+float param bailout
+	default = 4.0
+endparam
+float func gravfunc
+	argtype = float
+	default = sqr
+endfunc
+}
+
+Damp {
+init:
+  complex gf4d_zw = @gf4d_start
+  if !#ismand
+    gf4d_zw = #pixel
+  endif
+	z = gf4d_zw
+	zlast = 0.0
+	float mfactor = 1.0 - @factor
+loop:
+	z = @factor * (@fn1(z*z) + #c) + mfactor * zlast
+	zlast = z
+bailout:
+	@bailfunc(z) < @bailout
+default:
+  center = (0, 0)
+  magn = 1.33333
+  complex param gf4d_start
+    caption = "Start value"
+    default = (0, 0)
+    hint = "The start value of z in Mandelbrot mode"
+  endparam
+float param factor
+	default = 0.5
+endparam
+float func bailfunc
+	default = cmag
+endfunc
+float param bailout
+	default = 4.0
+endparam
+}
+
+Expanding_Horizon {
+init:
+  complex gf4d_zw = @gf4d_start
+  if !#ismand
+    gf4d_zw = #pixel
+  endif
+	z = gf4d_zw
+	bail_point = 0
+loop:
+	z = @fn1(z*z) + #c
+	bail_point = sqr(bail_point) + #c
+bailout:
+	@bailfunc(z) < @bailfunc(bail_point) + @bailout
+default:
+  center = (0, 0)
+  magn = 1.33333
+  complex param gf4d_start
+    caption = "Start value"
+    default = (0, 0)
+    hint = "The start value of z in Mandelbrot mode"
+  endparam
+float param factor
+	default = 1.0
+endparam
+float func bailfunc
+	default = cmag
+endfunc
+float param bailout
+	default = 4.0
+endparam
+}
+
+Expanding_Horizon_2 {
+init:
+  complex gf4d_zw = @gf4d_start
+  if !#ismand
+    gf4d_zw = #pixel
+  endif
+	z = gf4d_zw
+	bail_point = gf4d_zw
+loop:
+	z = @fn1(z*z) + #c
+	bail_point = @fn2(bail_point) + #c
+bailout:
+	@bailfunc(z) < @bailfunc(bail_point)
+default:
+  center = (0, 0)
+  magn = 1.33333
+  complex param gf4d_start
+    caption = "Start value"
+    default = (0, 0)
+    hint = "The start value of z in Mandelbrot mode"
+  endparam
+float param factor
+	default = 1.0
+endparam
+float func bailfunc
+	default = cmag
+endfunc
+float param bailout
+	default = 4.0
+endparam
+}
+
+MandelGlitch {
+init:
+  complex gf4d_zw = @gf4d_start
+  if !#ismand
+    gf4d_zw = #pixel
+  endif
+	z = gf4d_zw
+loop:
+	z = z*z + #c
+	z = z + @fn1(z * @factor)/@factor
+bailout:
+	@bailfunc(z) < @bailout
+default:
+  center = (0, 0)
+  magn = 1.33333
+  complex param gf4d_start
+    caption = "Start value"
+    default = (0, 0)
+    hint = "The start value of z in Mandelbrot mode"
+  endparam
+float param bailout
+	default = 4.0
+endparam
+float func bailfunc
+	default = cmag
+endfunc
+float param factor
+	default = 10.0
+endparam
+}
+
+Taylor1 {
+init:
+  complex gf4d_zw = @gf4d_start
+  if !#ismand
+    gf4d_zw = #pixel
+  endif
+complex x = #c
+target = exp(x)
+float denominator = 1
+int count = 0
+z = 0
+c = gf4d_zw
+loop:
+	z = z + exp(c) * ((x - c)^count) / denominator
+	if count > 0
+		denominator = denominator * (count + 1)
+	endif
+	count = count + 1
+bailout:
+	|z - target| > @tolerance
+default:
+  center = (0, 0)
+  magn = 1.33333
+  complex param gf4d_start
+    caption = "Start value"
+    default = (0, 0)
+    hint = "The start value of z in Mandelbrot mode"
+  endparam
+float param tolerance
+	default = 0.00000001
+endparam
+}
+
+EvenOddAbs {
+init:
+  complex gf4d_zw = @gf4d_start
+  if !#ismand
+    gf4d_zw = #pixel
+  endif
+z = gf4d_zw
+int i = 0
+loop:
+	if i % 2 == 0
+		z = (abs(real(z)),imag(z))
+	else
+		z = (real(z),abs(imag(z)))
+	endif
+	z = z*z + #c
+bailout:
+	|z| < 400.0
+default:
+  center = (0, 0)
+  magn = 1.33333
+  complex param gf4d_start
+    caption = "Start value"
+    default = (0, 0)
+    hint = "The start value of z in Mandelbrot mode"
+  endparam
+}
+
+mandelfn {
+init:
+  complex gf4d_zw = @gf4d_start
+  if !#ismand
+    gf4d_zw = #pixel
+  endif
+	z = gf4d_zw
+loop:
+	z = @fn1(z * z * #c) + z + #c
+bailout:
+	@bailfunc(z) < @bailout
+default:
+  center = (0, 0)
+  magn = 1.33333
+  complex param gf4d_start
+    caption = "Start value"
+    default = (0, 0)
+    hint = "The start value of z in Mandelbrot mode"
+  endparam
+float param bailout
+	default = 4.0
+endparam
+float func bailfunc
+	default = cmag
+endfunc
+}
+
+FnPartsPower {
+; A generalization of Burning Ship - apply separate functions to the 
+; X and Y parts of Z, then another to Z itself
+init:
+  complex gf4d_zw = @gf4d_start
+  if !#ismand
+    gf4d_zw = #pixel
+  endif
+	z = gf4d_zw
+loop:
+	z = (@fnReal(real(z)), @fnImag(imag(z)))^@pow + #c
+bailout:
+	@bailfunc(z) < @bailout
+default:
+  center = (0, 0)
+  magn = 1.33333
+  complex param gf4d_start
+    caption = "Start value"
+    default = (0, 0)
+    hint = "The start value of z in Mandelbrot mode"
+  endparam
+complex param pow
+	default = (2.0, 0.0)
+endparam
+float param bailout
+	default = 4.0
+endparam
+float func bailfunc
+	default =cmag
+endfunc
+float func fnReal
+	argtype = float
+	default = abs
+endfunc
+float func fnImag
+	argtype = float
+	default = abs
+endfunc
+}
+
+Chebyshev {
+; a generalization of a number of Fractint Chebyshev functions
+init:
+  complex gf4d_zw = @gf4d_start
+  if !#ismand
+    gf4d_zw = #pixel
+  endif
+  float s=sqrt(2)
+  float a=0, float b=0, float c=0
+  if @functype == "04-01"
+    a = 8*s+7
+  elseif @functype == "05-01"
+    a = 8*s+7
+  elseif @functype == "06-01"
+    a = 33*s+12
+  elseif @functype == "07-01"
+    a=87*s+18, b=8*s-57
+  elseif @functype == "08-01"
+    a=185*s+25, b=41*s-141
+  elseif @functype == "09-01"
+    a=345*s+33, b=136*s-285
+  elseif @functype == "10-01"
+    a=588*s+42, b=321*s-510, c=41*s-1830
+  endif
+  float Tx, float Ty, float xx, float yy
+  complex t=gf4d_zw
+  z=#c
+loop:
+  float x=real(z), float y=imag(z)
+if @functype == "02-01"
+  Tx=s*x*x-1
+  Ty=s*y*y-1
+elseif @functype == "03-01"
+  Tx=x*(s*(x*x-2)-1)
+  Ty=y*(s*(y*y-2)-1)
+elseif @functype == "04-01"
+  xx=x*x, yy=y*y
+  Tx=xx*(s*(xx-5)-1)+3
+  Ty=yy*(s*(yy-5)-1)+3
+elseif @functype == "05-01"
+  xx=x*x, yy=y*y
+  Tx=x*(xx*(s*(xx-9)-1)+a)
+  Ty=y*(yy*(s*(yy-9)-1)+a)
+elseif @functype == "06-01"
+  xx=x*x, yy=y*y
+  Tx=xx*(xx*(s*(xx-14)-1)+a)-15
+  Ty=yy*(yy*(s*(yy-14)-1)+a)-15
+elseif @functype == "07-01"
+  xx=x*x, yy=y*y
+  Tx=x*(xx*(xx*(s*(xx-20)-1)+a)+b)
+  Ty=y*(yy*(yy*(s*(yy-20)-1)+a)+b)
+elseif @functype == "08-01"
+  xx=x*x, yy=y*y
+  Tx=xx*(xx*(xx*(s*(xx-27)-1)+a)+b)+105
+  Ty=yy*(yy*(yy*(s*(yy-27)-1)+a)+b)+105
+elseif @functype == "09-01"
+  xx=x*x, yy=y*y
+  Tx=x*(xx*(xx*(xx*(s*(xx-35)-1)+a)+b)+561)
+  Ty=y*(yy*(yy*(yy*(s*(yy-35)-1)+a)+b)+561)
+elseif @functype == "10-01"
+  xx=x*x, yy=y*y
+  Tx=xx*(xx*(xx*(xx*(s*(xx-44)-1)+a)+b)+c)-945
+  Ty=yy*(yy*(yy*(yy*(s*(yy-44)-1)+a)+b)+c)-945
+endif
+  z= abs(x-t*Ty + flip(y+t*Tx))
+bailout:
+	@bailfunc(z) < @bailout
+default:
+  center = (0, 0)
+  magn = 0.666667
+  complex param gf4d_start
+    caption = "Start value"
+    default = (1, 0.1)
+    hint = "The start value of z in Mandelbrot mode"
+  endparam
+float param bailout
+	default = 4000.0
+endparam
+float func bailfunc
+	default =cmag
+endfunc
+int param functype
+	enum = "02-01" "03-01" "04-01" "05-01" "06-01" "07-01" "08-01" "09-01" "10-01"
+endparam
+maxiter=256
+}
+
+Newton_exp {
+; the Newton-Raphson method applied to f(z) = z^a - b^z 
+; df/dz = a z^(a-1) - z b^(z-1)
+
+init:
+	z = z0 = #pixel
+	nm1 = @a - 1.0
+	zm1 = z0 - 1.0
+loop:
+	last = z
+	z = z - ((z ^ @a - @base ^ z0) - @root)/ (@a * z ^ nm1 - z0 * @base ^ zm1)
+bailout:
+	|z - last| > (0.3 / (#magn * #height))
+default:
+  center = (0, 0)
+  magn = 1.33333
+param a
+	default = (3.0, 0.0)
+endparam
+param root
+	default = (1.0, 0.0)
+endparam
+param base
+      default = (2.0,0.0)
+endparam
+}
+
+warped {
+init:
+  complex gf4d_zw = @gf4d_start
+  if !#ismand
+    gf4d_zw = #pixel
+  endif
+	z = gf4d_zw
+loop:
+	float zr = abs(real(z))
+	float zi = abs(imag(z))
+
+	z = (zr * zr, zi*zi) + #c;
+bailout:
+	@bailfunc(z) < @bailout
+default:
+  center = (0, 0)
+  magn = 1.33333
+  complex param gf4d_start
+    caption = "Start value"
+    default = (0, 0)
+    hint = "The start value of z in Mandelbrot mode"
+  endparam
+float param bailout
+	default = 4.0
+endparam
+float func bailfunc
+	default = cmag
+endfunc
+}

@@ -392,7 +392,10 @@ fn gpu_matches_the_cpu_renderer() {
         cases.push((e.title.clone(), Document::for_formula(&e.id)));
     }
     for e in library().colorings() {
-        let mut d = Document::for_formula("rfract:Mandelbrot");
+        // Gnofract 4D's colorings work on the final z of its formulas (bailout 4); RFract's
+        // Mandelbrot escapes at 1e8, where functions of z like sin(re²) are noise in f32.
+        let base = if e.set == rfr_core::formula::library::Set::Gnofract4D { "gnofract4d:gf4d:Mandelbrot" } else { "rfract:Mandelbrot" };
+        let mut d = Document::for_formula(base);
         d.layers[0].outside_method = OutsideMethod::Formula;
         d.layers[0].outside.formula = e.id.clone();
         d.layers[0].outside.transfer = rfr_core::doc::Transfer::Linear;
@@ -456,6 +459,7 @@ fn gpu_matches_the_cpu_renderer() {
     }
     let (w, h, s) = (160, 90, 4);
     let mut report = Vec::new();
+    let mut bad = Vec::new();
     for (name, doc) in &cases {
         let plan = Plan::sized(doc, w, h).unwrap();
         let cpu = rfr_core::render::cpu::render(doc, w, h, s).unwrap().rgba8();
@@ -471,9 +475,12 @@ fn gpu_matches_the_cpu_renderer() {
         // pixels differ; deep views are almost all fine detail (48 against 53 bits change single
         // samples). The image as a whole must agree.
         let limit = if name.starts_with("deep") { 4.0 } else { 2.0 };
-        assert!(d < limit, "{name}: mean difference {d:.2} of 255\n{}", report.join("\n"));
+        if d >= limit {
+            bad.push(format!("{name}: mean difference {d:.2} of 255"));
+        }
     }
     eprintln!("{}", report.join("\n"));
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
 #[test]

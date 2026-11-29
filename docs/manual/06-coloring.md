@@ -70,6 +70,17 @@ The *Formula* method runs a coloring algorithm along every orbit. Pick it under
 | Image along the bands | An image laid along the iteration bands: its width across each band (smooth iteration count), its height around the set (angle of *z*) |
 | Noise pattern | Value noise, Perlin noise, Voronoi cells or fractal noise (octaves of Perlin noise) over the final *z*, the pixel or the closest approach; optionally added to the smooth iteration bands |
 
+Below RFract's own algorithms the list holds the coloring formulas of Gnofract 4D in groups
+(*Standard*, *Experiments*, *FractInt*, *XaoS*): continuous potential, external angle,
+biomorphs, decompositions, hot and cold, orbit velocity and spin, FractInt's bof60, bof61,
+fmod and tdis, the XaoS colorings and more.
+
+!!! note
+    Gnofract 4D's colorings expect the small bailout of its formulas (4). Several of them
+    color by the final *z* directly; with a formula that escapes far out (RFract's Mandelbrot
+    stops at 10⁸) they turn into noise. Use them with the *Gnofract 4D* formulas or lower the
+    bailout.
+
 Algorithms can mark points as *solid* (for example outside a trap): those get the solid color
 below the gradient, which can also be transparent.
 

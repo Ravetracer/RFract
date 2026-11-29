@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 //! The formula library: RFract's built-in formulas (`formulas/rfract/*.ufm`), the bundled
-//! FractalPark set (`formulas/fractalpark`), both compiled once on first use, and the formulas
-//! in the user's folders (indexed in the background, compiled when first used).
+//! FractalPark set (`formulas/fractalpark`) and Gnofract 4D formulas (`formulas/gnofract4d`),
+//! compiled once on first use, and the formulas in the user's folders (indexed in the
+//! background, compiled when first used).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -33,6 +34,7 @@ const FRACTALPARK_INDEX: &str = include_str!("../../formulas/fractalpark/index.j
 pub enum Set {
     RFract,
     FractalPark,
+    Gnofract4D,
     /// A formula file in one of the user's formula folders.
     User,
 }
@@ -42,6 +44,7 @@ impl Set {
         match self {
             Set::RFract => "RFract",
             Set::FractalPark => "FractalPark",
+            Set::Gnofract4D => "Gnofract 4D",
             Set::User => "User formulas",
         }
     }
@@ -567,7 +570,7 @@ fn view_of(a: &FormulaAst) -> DefaultView {
 }
 
 /// Entries of a built-in UFM syntax file of the given kind (ids `<prefix>:<entry name>`).
-fn ufm_entries(src: &'static str, kind: ProgramKind, prefix: &str, family: &str, out: &mut Vec<Arc<Entry>>) {
+fn ufm_entries(src: &'static str, kind: ProgramKind, prefix: &str, family: &str, set: Set, out: &mut Vec<Arc<Entry>>) {
     for e in super::parse::split_entries(src) {
         let ast = super::parse::parse_ufm_entry(&e);
         let (title, view) = match &ast {
@@ -581,7 +584,7 @@ fn ufm_entries(src: &'static str, kind: ProgramKind, prefix: &str, family: &str,
             id: format!("{prefix}:{}", e.name),
             title,
             family: family.into(),
-            set: Set::RFract,
+            set,
             kind,
             dialect: Dialect::Ufm,
             entry: e.name.clone(),
@@ -597,12 +600,25 @@ fn ufm_entries(src: &'static str, kind: ProgramKind, prefix: &str, family: &str,
 
 fn build() -> Vec<Arc<Entry>> {
     let mut entries = Vec::new();
-    ufm_entries(RFRACT_UCL, ProgramKind::Coloring, "rfract-coloring", "Coloring", &mut entries);
-    ufm_entries(RFRACT_UXF, ProgramKind::Transform, "rfract-transform", "Transformation", &mut entries);
-    ufm_entries(RFRACT_R3D, ProgramKind::Object, "rfract-3d", "3D formulas", &mut entries);
-    ufm_entries(RFRACT_UFM, ProgramKind::Fractal, "rfract", "RFract", &mut entries);
-    ufm_entries(FRACTINT_UFM, ProgramKind::Fractal, "fractint", "FractInt types", &mut entries);
-    ufm_entries(ATTRACTORS_UFM, ProgramKind::Fractal, "rfract-attractor", "Attractors", &mut entries);
+    ufm_entries(RFRACT_UCL, ProgramKind::Coloring, "rfract-coloring", "Coloring", Set::RFract, &mut entries);
+    ufm_entries(RFRACT_UXF, ProgramKind::Transform, "rfract-transform", "Transformation", Set::RFract, &mut entries);
+    ufm_entries(RFRACT_R3D, ProgramKind::Object, "rfract-3d", "3D formulas", Set::RFract, &mut entries);
+    ufm_entries(RFRACT_UFM, ProgramKind::Fractal, "rfract", "RFract", Set::RFract, &mut entries);
+    ufm_entries(FRACTINT_UFM, ProgramKind::Fractal, "fractint", "FractInt types", Set::RFract, &mut entries);
+    ufm_entries(ATTRACTORS_UFM, ProgramKind::Fractal, "rfract-attractor", "Attractors", Set::RFract, &mut entries);
+    // Gnofract 4D: ids `gnofract4d[-coloring|-transform]:<file>:<entry>`, the family from the
+    // file's header line.
+    for (file, src) in GNOFRACT4D {
+        let (stem, ext) = file.rsplit_once('.').unwrap_or((file, ""));
+        let (kind, prefix) = match ext {
+            "ucl" => (ProgramKind::Coloring, "gnofract4d-coloring"),
+            "uxf" => (ProgramKind::Transform, "gnofract4d-transform"),
+            _ => (ProgramKind::Fractal, "gnofract4d"),
+        };
+        let family =
+            src.lines().find_map(|l| l.split("(family: ").nth(1)).map(|f| f.trim_end_matches(").").to_string()).unwrap_or_else(|| stem.to_string());
+        ufm_entries(src, kind, &format!("{prefix}:{stem}"), &family, Set::Gnofract4D, &mut entries);
+    }
     let index: FpIndex = serde_json::from_str(FRACTALPARK_INDEX).unwrap_or(FpIndex { rows: Vec::new() });
     let mut seen: HashMap<String, usize> = HashMap::new();
     for row in index.rows {
@@ -694,6 +710,8 @@ mod tests {
         assert!(broken.is_empty(), "{}", broken.join("\n"));
         assert!(lib.transforms().count() >= 11, "transforms: {}", lib.transforms().count());
         assert_eq!(fp, 534, "FractalPark entries");
+        let g4 = lib.entries.iter().filter(|e| e.set == Set::Gnofract4D).count();
+        assert_eq!(g4, 86, "Gnofract 4D entries");
         assert!(rf >= 17, "RFract entries: {rf}");
         let failed: Vec<String> = lib.entries.iter().filter_map(|e| e.program().err().map(|err| format!("{} ({}): {err}", e.title, e.id))).collect();
         assert!(failed.is_empty(), "{} formulas fail:\n{}", failed.len(), failed.join("\n"));

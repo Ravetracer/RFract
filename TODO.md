@@ -32,7 +32,7 @@ Totals of the 14 original cases: 19.97 s → 12.18 s (−39 %).
       escaped orbits again with the outside one (results identical): no faster for traps,
       4–15 % slower for layers and kaleidoscope (the replay runs as divergent work in warps
       whose inside pixels still iterate).
-- [ ] Coloring-heavy layers stay as they are (their inside orbits need every iteration).
+- Coloring-heavy layers stay as they are (their inside orbits need every iteration).
 
 ## Stage 11 – Network rendering and scripting
 
@@ -160,9 +160,8 @@ Open points of the earlier stages (their notes below stay for the details).
       quality filter (noise and contrast of the thumbnail), snapshots.
 - [x] Tiled poster renders (20k+ px, tile-wise denoising): exact tiles for per-pixel layers,
       effects per region with margins, glow from a 4K render, PNG written in bands (20000 ×
-      11250 in 76 s, 0.7 GB memory).
-      Open: lit layers, layer effects, density layers and 3D objects in tiles (needs a
-      "window of a larger frame" in both renderers).
+      11250 in 76 s, 0.7 GB memory). Lit layers, layer effects, density layers and 3D
+      objects tile since stage 10 (windows of a larger frame).
 - [x] Render queue polish: settings per job (size, samples, frames, output); posters above
       8K render in tiles as jobs.
 - [x] Adaptive sampling: running mean per pixel, statistics (Σ√L, Σ L), done after 32
@@ -223,9 +222,8 @@ Open points of the earlier stages (their notes below stay for the details).
       normals from neighboring heights, ambient + diffuse + specular (Blinn-Phong, GGX), up to
       four colored lights; CPU and GPU (field pre-pass like density layers). Luminance on image
       layers gives bump maps.
-- [x] Shadows marched over the height field, ambient occlusion.
-      Open: beyond the image border the heights continue the edge (a high edge casts shadows
-      from outside); a field margin of the shadow length would fix that.
+- [x] Shadows marched over the height field, ambient occlusion (shadows from beyond the image
+      border through the field margin of stage 10).
 - [x] Environment reflections (gradient sky or image), distance estimation as height source.
 - [x] 3D height view: the field as a terrain under a perspective camera (height-field
       ray tracing over a maximum pyramid, CPU and GPU).
@@ -307,6 +305,8 @@ Open points of the earlier stages (their notes below stay for the details).
 
 ## Ideas
 
-- Check Gnofract 4D's `formulas/` (BSD since 2.0) file by file and bundle what is clean.
+- [x] Gnofract 4D's `formulas/` checked file by file: its own files bundled (86 entries,
+      `formulas/gnofract4d`, `tools/import_gnofract4d.py`); FractInt's collection, other
+      programs' standard colorings and entries credited to other authors left out.
 
 - Shared crate with RWildFire / RMandelbulb3D after stage 2 (theme, OIDN, post, gradients).
