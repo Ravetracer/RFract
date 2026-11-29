@@ -331,6 +331,8 @@ fn find_targets(o: &NetOpts) -> Result<Vec<Target>, String> {
 struct Display {
     lines: usize,
     last_plain: Option<Instant>,
+    /// The summary of the clients was printed (plain output).
+    summed_up: bool,
 }
 
 impl Display {
@@ -359,6 +361,9 @@ impl Display {
             }
             self.lines = out.len();
         } else if s.finished {
+            if std::mem::replace(&mut self.summed_up, true) {
+                return;
+            }
             // The end: what every client did.
             for l in &out {
                 eprintln!("{l}");
