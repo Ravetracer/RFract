@@ -4,6 +4,11 @@ User-visible changes per version. Versions are MAJOR.FEATURE.FIX (see AGENT.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- The preview stayed empty (0 × 0) on Wayland sessions; the app now takes the window size
+  from egui's screen rectangle, which Wayland reports.
+
 ## [1.3.0] - 2026-11-30
 
 ### Added
