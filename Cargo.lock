@@ -2227,7 +2227,7 @@ dependencies = [
 
 [[package]]
 name = "rfr-app"
-version = "1.3.1"
+version = "1.3.2"
 dependencies = [
  "eframe",
  "egui",
@@ -2247,7 +2247,7 @@ dependencies = [
 
 [[package]]
 name = "rfr-cli"
-version = "1.3.1"
+version = "1.3.2"
 dependencies = [
  "naga",
  "rfr-core",
@@ -2258,7 +2258,7 @@ dependencies = [
 
 [[package]]
 name = "rfr-core"
-version = "1.3.1"
+version = "1.3.2"
 dependencies = [
  "dashu-base",
  "dashu-float",
@@ -2273,7 +2273,7 @@ dependencies = [
 
 [[package]]
 name = "rfr-gpu"
-version = "1.3.1"
+version = "1.3.2"
 dependencies = [
  "bytemuck",
  "naga",
@@ -2284,7 +2284,7 @@ dependencies = [
 
 [[package]]
 name = "rfr-net"
-version = "1.3.1"
+version = "1.3.2"
 dependencies = [
  "png",
  "rfr-core",
@@ -2297,7 +2297,7 @@ dependencies = [
 
 [[package]]
 name = "rfr-script"
-version = "1.3.1"
+version = "1.3.2"
 dependencies = [
  "mlua",
  "rfr-core",

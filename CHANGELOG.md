@@ -4,6 +4,8 @@ User-visible changes per version. Versions are MAJOR.FEATURE.FIX (see AGENT.md).
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-02
+
 ### Changed
 
 - Light gizmos: hold Ctrl or Alt while dragging a light for ten times finer movement.
