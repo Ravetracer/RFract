@@ -428,10 +428,7 @@ impl Viewport {
         let ppp = ui.ctx().pixels_per_point();
         let scale =
             prefs.preview_percent.clamp(10, 100) as f32 / 100.0 * if fast { prefs.navigate_percent.clamp(10, 100) as f32 / 100.0 } else { 1.0 };
-        // Wayland never reports the window position, so `inner_rect` stays empty there; the raw
-        // screen rect carries the window size on every platform once it is known.
-        let window =
-            ui.ctx().input(|i| i.raw.screen_rect.or(i.viewport().inner_rect).map(|r| r.size() * i.viewport().native_pixels_per_point.unwrap_or(1.0)));
+        let window = window_size(ui.ctx()).map(|w| w * ui.ctx().input(|i| i.viewport().native_pixels_per_point.unwrap_or(1.0)));
         let side = |v: f32, max: f32| ((v * ppp * scale).round().min((max * scale).ceil()) as u32).max(16);
         let Some(w) = window else {
             ui.ctx().request_repaint();
@@ -691,10 +688,7 @@ impl Viewport {
         // The preview is never larger than the window. Right after start (or a change of the
         // interface scale) egui may lay out for a huge default screen; the window's own size
         // bounds the render then, and nothing renders before it is known.
-        // Wayland never reports the window position, so `inner_rect` stays empty there; the raw
-        // screen rect carries the window size on every platform once it is known.
-        let window =
-            ui.ctx().input(|i| i.raw.screen_rect.or(i.viewport().inner_rect).map(|r| r.size() * i.viewport().native_pixels_per_point.unwrap_or(1.0)));
+        let window = window_size(ui.ctx()).map(|w| w * ui.ctx().input(|i| i.viewport().native_pixels_per_point.unwrap_or(1.0)));
         let side = |v: f32, max: f32| ((v * ppp * scale).round().min((max * scale).ceil()) as u32).max(16);
         let size = window.map_or((16, 16), |w| (side(rect.width(), w.x), side(rect.height(), w.y)));
         let window_known = window.is_some();
@@ -948,6 +942,28 @@ impl Viewport {
     pub fn busy(&self, prefs: &Prefs) -> bool {
         self.gpu.as_ref().is_some_and(|g| !self.paused && (g.compiling() || g.samples() < prefs.preview_samples.max(1))) || self.navigating()
     }
+}
+
+/// The window size in points, or `None` while egui does not know it reliably. `inner_rect` is
+/// exact but stays empty on Wayland, which never reports the window position; the raw screen
+/// rect is the fallback there. On the first pass, and on each pass in which the zoom factor
+/// changed, egui fills the raw screen rect from the previous layout (a 10000 x 10000 point
+/// placeholder at start), so those passes report `None`.
+fn window_size(ctx: &egui::Context) -> Option<egui::Vec2> {
+    let zoom = ctx.zoom_factor();
+    let pass = ctx.cumulative_pass_nr();
+    // (zoom of the previous pass, zoom of this pass, this pass)
+    let previous = ctx.data_mut(|d| {
+        let e = d.get_temp_mut_or_insert_with(egui::Id::new("viewport_window_zoom"), || (f32::NAN, zoom, pass));
+        if e.2 != pass {
+            *e = (e.1, zoom, pass);
+        }
+        e.0
+    });
+    if previous != zoom {
+        return None;
+    }
+    ctx.input(|i| i.viewport().inner_rect.or(i.raw.screen_rect).map(|r| r.size()))
 }
 
 #[cfg(test)]

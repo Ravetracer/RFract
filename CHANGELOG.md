@@ -4,6 +4,11 @@ User-visible changes per version. Versions are MAJOR.FEATURE.FIX (see AGENT.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- With an interface scale other than 100 % the app ran out of GPU memory at start again
+  (since the Wayland fix). The preview now waits until egui reports the real window size.
+
 ## [1.3.1] - 2026-12-01
 
 ### Fixed
