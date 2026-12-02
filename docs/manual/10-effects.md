@@ -40,10 +40,12 @@ Glow also spreads over transparent parts of the image, which then become partly 
 ## Lights
 
 The *Lights* section (between *Image* and *Effects*) holds the document's light sources. A
-light is a point in the plane: it moves with the fractal when you pan and zoom. **Add a
-light** puts one at the center of the view. In the view every light shows as a small circle
-(*View › Light gizmos* hides them); drag the circle to move the light, click it to select it.
-The position fields hold the exact coordinates, so a light stays in place at any depth.
+light is a point in the plane: it moves with the fractal when you pan and zoom. **Add a light**
+puts one at the center of the view. In the view every light shows as a small circle (*View ›
+Light gizmos* hides them); drag the circle to move the light, click it to select it. Hold
+<kbd>Ctrl</kbd> or <kbd>Alt</kbd> during the drag for ten times finer movement (press it after
+the drag has started if your desktop moves windows on <kbd>Alt</kbd>+click). The position
+fields hold the exact coordinates, so a light stays in place at any depth.
 
 - **Height** is how high the light hangs above the plane, as a share of the image height. It
   matters for lit layers with *Document lights* (see *Lighting*) and in 3D terrain views,

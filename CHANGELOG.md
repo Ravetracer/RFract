@@ -4,6 +4,10 @@ User-visible changes per version. Versions are MAJOR.FEATURE.FIX (see AGENT.md).
 
 ## [Unreleased]
 
+### Changed
+
+- Light gizmos: hold Ctrl or Alt while dragging a light for ten times finer movement.
+
 ### Fixed
 
 - With an interface scale other than 100 % the app ran out of GPU memory at start again

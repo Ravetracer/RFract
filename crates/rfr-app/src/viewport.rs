@@ -102,7 +102,9 @@ pub struct Viewport {
     pub recording: Option<Recording>,
     /// Gizmos of the light sources (drag to move); the light being dragged.
     pub show_lights: bool,
-    light_drag: Option<usize>,
+    /// The light being dragged, the point it is placed at and the pointer of the last frame.
+    /// The point follows the pointer at a tenth of its movement while Ctrl or Alt is held.
+    light_drag: Option<(usize, Pos2, Pos2)>,
     /// Orbit display: on, and the layer compiled for it (with what it was compiled from).
     pub show_orbit: bool,
     tracer: Option<(String, Result<rfr_core::render::orbit::Tracer, String>)>,
@@ -467,15 +469,22 @@ impl Viewport {
         };
         let origin = ui.input(|i| i.pointer.press_origin());
         if resp.drag_started_by(egui::PointerButton::Primary)
-            && let Some(i) = origin.and_then(|p| hit(doc, p))
+            && let Some(o) = origin
+            && let Some(i) = hit(doc, o)
         {
-            self.light_drag = Some(i);
+            let at = crate::lights::screen_of(doc, rect, &doc.lights[i]).unwrap_or(o);
+            self.light_drag = Some((i, at, o));
             crate::lights::select(ctx, i);
         }
-        if let Some(i) = self.light_drag {
+        if let Some((i, at, last)) = self.light_drag.as_mut() {
+            let i = *i;
             if let Some(p) = resp.interact_pointer_pos()
                 && i < doc.lights.len()
             {
+                let fine = ui.input(|inp| inp.modifiers.command || inp.modifiers.alt);
+                *at += (p - *last) * if fine { 0.1 } else { 1.0 };
+                *last = p;
+                let p = *at;
                 let (w, h) = (doc.image.width.max(1), doc.image.height.max(1));
                 let x = ((p.x - rect.min.x) / rect.width()) as f64 * w as f64;
                 let y = ((p.y - rect.min.y) / rect.height()) as f64 * h as f64;
