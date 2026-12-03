@@ -4,6 +4,9 @@ User-visible changes per version. Versions are MAJOR.FEATURE.FIX (see AGENT.md).
 
 ## [Unreleased]
 
+- Section headers in the panels are easier to see: a full-width bar with a bold, larger title;
+  a click anywhere on it opens or closes the section.
+
 ## [1.3.2] - 2026-12-02
 
 ### Changed
