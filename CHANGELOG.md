@@ -4,6 +4,8 @@ User-visible changes per version. Versions are MAJOR.FEATURE.FIX (see AGENT.md).
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-06
+
 - FractInt `.par` import covers almost all types: IFS and L-system images read their `.ifs`/`.l`
   file, the bifurcation types, inverse Julia, Mandelbrot cloud, dynamic systems, popcorn, Hénon
   and kamtorus become density layers, and the 3D orbit types (lorenz, rossler3d, pickover,
