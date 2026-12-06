@@ -6,7 +6,9 @@ Lesser General Public License as published by the Free Software Foundation, eith
 of the License, or (at your option) any later version (see LICENSE and COPYING).
 
 Parts of the code come from RWildFire and RMandelbulb3D by the same author and are used here
-under the same license.
+under the same license. The OIDN loader, the palette tools and the UI theme come from
+rtc-common (https://github.com/Ravetracer/rtc-common, same author, LGPL 2.1 or later),
+shared with RWildFire and RMandelbulb3D.
 
 RFract bundles the published formula library of FractalPark
 (https://github.com/noodle-bag/fractalpark, MIT license) and formulas of Gnofract 4D

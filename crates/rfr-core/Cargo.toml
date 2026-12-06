@@ -6,7 +6,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-libloading = "0.8"
+rtc-common = { git = "https://github.com/Ravetracer/rtc-common", tag = "v0.1.0" }
 cranelift-codegen = "0.138"
 cranelift-frontend = "0.138"
 cranelift-jit = "0.138"

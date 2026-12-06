@@ -330,4 +330,5 @@ Open points of the earlier stages (their notes below stay for the details).
       `formulas/gnofract4d`, `tools/import_gnofract4d.py`); FractInt's collection, other
       programs' standard colorings and entries credited to other authors left out.
 
-- Shared crate with RWildFire / RMandelbulb3D after stage 2 (theme, OIDN, post, gradients).
+- [x] Shared crate with RWildFire / RMandelbulb3D: `rtc-common` (OIDN loader, palette tools,
+      theme). Post effects and gradients have grown apart per app and stay separate.

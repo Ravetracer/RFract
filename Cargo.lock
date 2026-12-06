@@ -2490,6 +2490,7 @@ dependencies = [
  "rfr-gpu",
  "rfr-net",
  "rfr-script",
+ "rtc-common",
  "serde",
  "serde_json",
  "wgpu",
@@ -2520,9 +2521,9 @@ dependencies = [
  "dashu-float",
  "dashu-int",
  "image",
- "libloading",
  "png",
  "rayon",
+ "rtc-common",
  "serde",
  "serde_json",
 ]
@@ -2560,6 +2561,16 @@ dependencies = [
  "rfr-gpu",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "rtc-common"
+version = "0.1.0"
+source = "git+https://github.com/Ravetracer/rtc-common?tag=v0.1.0#05142e0f53ef0e8390fd616f1b87eccc31bb6d5f"
+dependencies = [
+ "egui",
+ "libloading",
+ "serde",
 ]
 
 [[package]]
