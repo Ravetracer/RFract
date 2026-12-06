@@ -51,9 +51,9 @@ impl Prog {
         Ok(Prog { id: id.to_string(), program, values, globals: None })
     }
 
-    /// The program for the CPU, reading its global values.
+    /// The program for the CPU, reading its global values (native code for `f64`).
     pub fn compiled<S: crate::math::scalar::Scalar + Send + Sync + 'static>(&self) -> crate::formula::cpu::Compiled<S> {
-        crate::formula::cpu::Compiled::new(&self.program, &self.values).with_globals(self.globals.clone())
+        crate::formula::cpu::Compiled::new(&self.program, &self.values).native(&self.program, &self.values).with_globals(self.globals.clone())
     }
 
     /// Runs the program's global section for `env` when it runs once per image (cached: the

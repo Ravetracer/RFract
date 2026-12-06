@@ -236,10 +236,10 @@ enum E<S> {
 
 /// How the program's locals map onto the frame's typed vectors.
 #[derive(Clone, Debug)]
-struct Layout {
-    slot: Vec<(Ty, usize)>,
+pub(super) struct Layout {
+    pub(super) slot: Vec<(Ty, usize)>,
     /// Element count per local (1 for scalars).
-    cap: Vec<usize>,
+    pub(super) cap: Vec<usize>,
     counts: [usize; 5],
 }
 
@@ -277,6 +277,8 @@ pub struct Compiled<S> {
     color_slot: Option<usize>,
     /// The values of the program's global section (set on every frame it makes).
     globals: Option<std::sync::Arc<Globals>>,
+    /// Native code of the sections (`f64` only, see [`Compiled::native`]).
+    jit: Option<super::jit::Code>,
 }
 
 /// Real `x^y`: positive bases through exp/log, zero gives zero, negative bases use the real
@@ -1021,7 +1023,7 @@ impl<'a, S: Scalar + Send + Sync + 'static> Cc<'a, S> {
     }
 }
 
-fn cmp_ord(op: Cmp, o: std::cmp::Ordering) -> bool {
+pub(super) fn cmp_ord(op: Cmp, o: std::cmp::Ordering) -> bool {
     use std::cmp::Ordering::*;
     match op {
         Cmp::Lt => o == Less,
@@ -1033,7 +1035,7 @@ fn cmp_ord(op: Cmp, o: std::cmp::Ordering) -> bool {
     }
 }
 
-fn cmp_f(op: Cmp, a: f64, b: f64) -> bool {
+pub(super) fn cmp_f(op: Cmp, a: f64, b: f64) -> bool {
     match op {
         Cmp::Lt => a < b,
         Cmp::Gt => a > b,
@@ -1098,7 +1100,64 @@ impl<S: Scalar + Send + Sync + 'static> Compiled<S> {
         let bailout = cc.b(&prog.bailout);
         let fin = cc.stmts(&prog.fin);
         let color_slot = prog.color_slot.filter(|_| prog.direct);
-        Compiled { layout, init, body, bailout, fin, index_slot: prog.index_slot, solid_slot: prog.solid_slot, color_slot, globals: None }
+        Compiled { layout, init, body, bailout, fin, index_slot: prog.index_slot, solid_slot: prog.solid_slot, color_slot, globals: None, jit: None }
+    }
+
+    /// Also compiles `prog` (with the same `values`) to native code when `S` is `f64` and
+    /// [`super::jit::enabled`]; programs the native code does not cover keep the closures.
+    pub fn native(mut self, prog: &Program, values: &[ParamValue]) -> Self {
+        if std::any::TypeId::of::<S>() == std::any::TypeId::of::<f64>() && super::jit::enabled() {
+            // A failure in the code generator leaves the closures in charge.
+            let layout = &self.layout;
+            self.jit =
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| super::jit::compile(prog, values, layout, MAX_INNER_LOOP))).ok().flatten();
+        }
+        self
+    }
+
+    /// Whether the sections run as native code.
+    pub fn is_native(&self) -> bool {
+        self.jit.is_some()
+    }
+
+    /// Whether the whole iteration loop runs as native code.
+    pub fn has_orbit_code(&self) -> bool {
+        self.jit.as_ref().is_some_and(|j| j.has_orbit())
+    }
+
+    /// The frame as `f64` frame (only with native code, which exists only for `f64`).
+    fn f64_frame(f: &mut Frame<S>) -> &mut Frame<f64> {
+        debug_assert_eq!(std::any::TypeId::of::<S>(), std::any::TypeId::of::<f64>());
+        // SAFETY: `S` is `f64` whenever there is native code (see `native`).
+        unsafe { &mut *(f as *mut Frame<S> as *mut Frame<f64>) }
+    }
+
+    fn run_init(&self, f: &mut Frame<S>) {
+        match &self.jit {
+            Some(j) => j.init(Self::f64_frame(f)),
+            None => self.init.iter().for_each(|s| s(f)),
+        }
+    }
+
+    fn run_body(&self, f: &mut Frame<S>) {
+        match &self.jit {
+            Some(j) => j.body(Self::f64_frame(f)),
+            None => self.body.iter().for_each(|s| s(f)),
+        }
+    }
+
+    fn run_fin(&self, f: &mut Frame<S>) {
+        match &self.jit {
+            Some(j) => j.fin(Self::f64_frame(f)),
+            None => self.fin.iter().for_each(|s| s(f)),
+        }
+    }
+
+    fn holds(&self, f: &mut Frame<S>) -> bool {
+        match &self.jit {
+            Some(j) => j.bailout(Self::f64_frame(f)),
+            None => (self.bailout)(f),
+        }
     }
 
     /// A frame for this program (reuse it for many samples; [`Compiled::run`] resets it).
@@ -1152,8 +1211,8 @@ impl<S: Scalar + Send + Sync + 'static> Compiled<S> {
         let z = self.layout.slot[Z].1;
         f.cx[z] = pixel;
         f.pixel = pixel;
-        self.init.iter().for_each(|s| s(f));
-        self.body.iter().for_each(|s| s(f));
+        self.run_init(f);
+        self.run_body(f);
         (f.cx[z], self.solid(f))
     }
 
@@ -1171,21 +1230,21 @@ impl<S: Scalar + Send + Sync + 'static> Compiled<S> {
     /// `zcur` to the fractal's `z` after its `init`).
     pub fn color_init(&self, f: &mut Frame<S>, maxit: u32) {
         self.reset(f, maxit);
-        self.init.iter().for_each(|s| s(f));
+        self.run_init(f);
     }
 
     /// Coloring: one iteration (after every fractal iteration that continues).
     pub fn color_loop(&self, f: &mut Frame<S>, numiter: u32, zprev: Cx<S>) {
         f.numiter = numiter as i64;
         f.zprev = zprev;
-        self.body.iter().for_each(|s| s(f));
+        self.run_body(f);
     }
 
     /// Coloring: the end of the orbit; returns `#index` and `#solid`.
     pub fn color_final(&self, f: &mut Frame<S>, numiter: u32, zprev: Cx<S>) -> (S, bool) {
         f.numiter = numiter as i64;
         f.zprev = zprev;
-        self.fin.iter().for_each(|s| s(f));
+        self.run_fin(f);
         let index = self.index_slot.map_or(S::zero(), |s| f.reals[self.layout.slot[s].1]);
         (index, self.solid(f))
     }
@@ -1273,13 +1332,13 @@ impl<S: Scalar + Send + Sync + 'static> Compiled<S> {
             iter += 1;
             f.numiter = iter as i64;
             f.lastsqr = f.cx[z].norm();
-            if !f.cx[z].is_finite() || !(self.bailout)(f) {
+            if !f.cx[z].is_finite() || !self.holds(f) {
                 escaped = true;
                 break;
             }
             hook(Hook::Iter(iter, f.cx[z], f.zprev));
         }
-        self.fin.iter().for_each(|s| s(f));
+        self.run_fin(f);
         Orbit { z: f.cx[z], zprev: f.zprev, zprev2, iter, escaped }
     }
 
@@ -1316,16 +1375,84 @@ impl<S: Scalar + Send + Sync + 'static> Compiled<S> {
 
     /// Iterates one sample. The caller sets `pixel`, `c`, `ismand`, `center` and `magn`.
     pub fn run(&self, f: &mut Frame<S>, maxit: u32) -> Orbit<S> {
-        self.run_with(f, maxit, |_| {})
+        self.run_hooks(f, maxit, |_| {}, false)
     }
 
     /// [`Compiled::run`] with a hook called after `init` and after every iteration that
     /// continues (coloring formulas run there).
-    pub fn run_with(&self, f: &mut Frame<S>, maxit: u32, mut hook: impl FnMut(Hook<S>)) -> Orbit<S> {
+    pub fn run_with(&self, f: &mut Frame<S>, maxit: u32, hook: impl FnMut(Hook<S>)) -> Orbit<S> {
+        self.run_hooks(f, maxit, hook, true)
+    }
+
+    /// [`Compiled::run_with`] with the hook called after `init` only (faster when nothing
+    /// needs the iterations).
+    pub fn run_with_init(&self, f: &mut Frame<S>, maxit: u32, hook: impl FnMut(Hook<S>)) -> Orbit<S> {
+        self.run_hooks(f, maxit, hook, false)
+    }
+
+    /// Native code that runs this fractal (compiled from `prog` and `values`) together with the
+    /// loop sections of `colorings` (in the order of the hook) as one loop, see
+    /// [`Compiled::run_fused`]. `None` unless `S` is `f64` and all of them have native code.
+    pub fn fuse(&self, prog: &Program, values: &[ParamValue], colorings: &[(&Compiled<S>, &Program, &[ParamValue])]) -> Option<super::jit::Fused> {
+        if !self.has_orbit_code() || colorings.len() > super::jit::FUSED_MAX || colorings.iter().any(|c| !c.0.is_native()) {
+            return None;
+        }
+        let list: Vec<(&Program, &[ParamValue], &Layout)> = colorings.iter().map(|&(k, p, v)| (p, v, &k.layout)).collect();
+        let layout = &self.layout;
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| super::jit::compile_fused((prog, values, layout), &list, MAX_INNER_LOOP)))
+            .ok()
+            .flatten()
+    }
+
+    /// [`Compiled::run_with`] with the hook of a layer without post-transformations: after
+    /// `init` every coloring gets `zcur` and runs `color_init`, after every iteration that
+    /// continues its `loop` section (`code` from [`Compiled::fuse`] with the same colorings).
+    /// The colorings' `zcur`, `numiter` and `zprev` stay as `color_init` left them
+    /// (`color_final` sets them).
+    pub fn run_fused(&self, code: &super::jit::Fused, f: &mut Frame<S>, maxit: u32, colorings: &mut [(&Compiled<S>, &mut Frame<S>)]) -> Orbit<S> {
         self.reset(f, maxit);
         let z = self.layout.slot[Z].1;
-        self.init.iter().for_each(|s| s(f));
+        self.run_init(f);
+        let z0 = f.cx[z];
+        let mut frames = [std::ptr::null_mut::<Frame<f64>>(); super::jit::FUSED_MAX];
+        for (k, (c, fr)) in colorings.iter_mut().enumerate() {
+            fr.zcur = z0;
+            c.color_init(fr, maxit);
+            frames[k] = Self::f64_frame(fr);
+        }
+        let o = code.run(Self::f64_frame(f), &frames[..colorings.len()], maxit);
+        self.run_fin(f);
+        Orbit { z: f.cx[z], zprev: f.zprev, zprev2: Cx::from_f64(o.zprev2[0], o.zprev2[1]), iter: o.iter as u32, escaped: o.escaped != 0 }
+    }
+
+    /// Whether the program has a `loop` section (colorings: whether they need the iterations).
+    pub fn has_loop(&self) -> bool {
+        !self.body.is_empty()
+    }
+
+    fn run_hooks<H: FnMut(Hook<S>)>(&self, f: &mut Frame<S>, maxit: u32, mut hook: H, every: bool) -> Orbit<S> {
+        self.reset(f, maxit);
+        let z = self.layout.slot[Z].1;
+        self.run_init(f);
         hook(Hook::Init(f.cx[z]));
+        if let Some(j) = self.jit.as_ref().filter(|j| j.has_orbit()) {
+            extern "C" fn iter_hook<S: Scalar, H: FnMut(Hook<S>)>(data: *mut u8, iter: i64, zr: f64, zi: f64, pr: f64, pi: f64) {
+                // SAFETY: `data` is the hook below, borrowed for the call.
+                let h = unsafe { &mut *(data as *mut H) };
+                h(Hook::Iter(iter as u32, Cx::from_f64(zr, zi), Cx::from_f64(pr, pi)));
+            }
+            let call: Option<(super::jit::IterHook, *mut u8)> =
+                every.then_some((iter_hook::<S, H> as super::jit::IterHook, &mut hook as *mut H as *mut u8));
+            let o = j.orbit(Self::f64_frame(f), maxit, call);
+            self.run_fin(f);
+            return Orbit {
+                z: f.cx[z],
+                zprev: f.zprev,
+                zprev2: Cx::from_f64(o.zprev2[0], o.zprev2[1]),
+                iter: o.iter as u32,
+                escaped: o.escaped != 0,
+            };
+        }
         let mut escaped = false;
         let mut iter = 0;
         let mut zprev2 = Cx::zero();
@@ -1335,15 +1462,17 @@ impl<S: Scalar + Send + Sync + 'static> Compiled<S> {
         while iter < maxit {
             zprev2 = f.zprev;
             f.zprev = f.cx[z];
-            self.body.iter().for_each(|s| s(f));
+            self.run_body(f);
             iter += 1;
             f.numiter = iter as i64;
             f.lastsqr = f.cx[z].norm();
-            if !f.cx[z].is_finite() || !(self.bailout)(f) {
+            if !f.cx[z].is_finite() || !self.holds(f) {
                 escaped = true;
                 break;
             }
-            hook(Hook::Iter(iter, f.cx[z], f.zprev));
+            if every {
+                hook(Hook::Iter(iter, f.cx[z], f.zprev));
+            }
             if f.period > 0.0 && iter & 7 == 0 {
                 let zc = f.cx[z];
                 if (zc.re.v() - saved.re.v()).abs() < f.period && (zc.im.v() - saved.im.v()).abs() < f.period {
@@ -1356,7 +1485,7 @@ impl<S: Scalar + Send + Sync + 'static> Compiled<S> {
                 }
             }
         }
-        self.fin.iter().for_each(|s| s(f));
+        self.run_fin(f);
         Orbit { z: f.cx[z], zprev: f.zprev, zprev2, iter, escaped }
     }
 }

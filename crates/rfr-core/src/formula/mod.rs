@@ -9,6 +9,7 @@ pub mod color;
 pub mod cpu;
 pub mod deriv;
 pub mod ir;
+pub mod jit;
 pub mod library;
 pub mod parse;
 pub mod period;

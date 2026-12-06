@@ -296,7 +296,12 @@ Open points of the earlier stages (their notes below stay for the details).
 - Open: class libraries that are not in the database (`JLB_SwitchCombo`, …), the ray
   tracers' huge object lists, loops that change which object a variable refers to, arrays
   over 4096 elements outside global sections, global arrays sized with `setLength`.
-- [ ] Optional: Cranelift JIT for the CPU path.
+- [x] Cranelift JIT for the CPU path (`formula/jit.rs`): sections, the whole iteration loop
+      and the colorings' loops fused into it; bit-identical to the closures (all bundled
+      programs, 12949 of 13192 programs of the local UFM database). 640×360 × 4 samples,
+      same-run A/B: seahorse 0.55 → 0.22 s, kaleidoscope 2.0 → 0.8 s, traps 18 → 1.1 s,
+      layers 23 → 1.4 s; distance estimation (dual numbers) and deep zooms keep the
+      closures. Open: dual numbers, perturbation.
 
 ## Done in stage 3 (v0.4.0)
 

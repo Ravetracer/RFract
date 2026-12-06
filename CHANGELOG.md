@@ -16,6 +16,10 @@ User-visible changes per version. Versions are MAJOR.FEATURE.FIX (see AGENT.md).
   inverse Julia, Mandelbrot cloud, dynamic system, bifurcation.
 - New transformation *Linear map*; `.par` views with corners that are not 4:3 are stretched
   like on FractInt's screen.
+- The CPU renderer (`--cpu`, computers without a graphics card) translates formulas,
+  colorings and transformations to machine code: the same images, typically 1.2 to 3 times
+  faster, and up to 15 times with coloring formulas that run every iteration (orbit traps).
+  `RFR_JIT=0` turns it off.
 - Fixed: `.par` views given with `center-mag=` and a rotation turned the wrong way.
 - Fixed: `.par` images without `params=` lost the type's default parameters.
 - Fixed: formula parameters on the GPU had single precision in deep (double-float) views.

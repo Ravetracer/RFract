@@ -34,6 +34,8 @@ struct LayerK<S> {
     post: Vec<Compiled<S>>,
     outside: Option<Compiled<S>>,
     inside: Option<Compiled<S>>,
+    /// Native code of the fractal's loop with the colorings' loops (no post-transformations).
+    fused: Option<crate::formula::jit::Fused>,
 }
 
 /// Per-thread frames of one layer.
@@ -48,15 +50,33 @@ struct LayerF<S> {
 
 impl<S: Scalar + Send + Sync + 'static> LayerK<S> {
     fn new(lp: &LayerPlan) -> LayerK<S> {
-        let coloring =
-            |c: &super::ColorPlan| c.formula().map(|p| Compiled::with_gradient(&p.program, &p.values, c.lut.clone()).with_globals(p.globals.clone()));
+        let coloring = |c: &super::ColorPlan| {
+            c.formula()
+                .map(|p| Compiled::with_gradient(&p.program, &p.values, c.lut.clone()).native(&p.program, &p.values).with_globals(p.globals.clone()))
+        };
+        let fractal: Compiled<S> = lp.fractal.compiled();
+        let (outside, inside) = (coloring(&lp.outside), coloring(&lp.inside));
+        // The colorings in the order of the hook in `orbit`.
+        let cols: Vec<(&Compiled<S>, &crate::formula::Program, &[crate::formula::ParamValue])> = [(&outside, &lp.outside), (&inside, &lp.inside)]
+            .into_iter()
+            .filter_map(|(k, c)| {
+                let p = c.formula()?;
+                Some((k.as_ref()?, &*p.program, &p.values[..]))
+            })
+            .collect();
+        let fused = if lp.post_transforms.is_empty() && cols.iter().any(|c| c.0.has_loop()) {
+            fractal.fuse(&lp.fractal.program, &lp.fractal.values, &cols)
+        } else {
+            None
+        };
         LayerK {
-            fractal: lp.fractal.compiled(),
+            fractal,
             pert: None,
             transforms: lp.transforms.iter().map(|t| t.compiled()).collect(),
             post: lp.post_transforms.iter().map(|t| t.compiled()).collect(),
-            outside: coloring(&lp.outside),
-            inside: coloring(&lp.inside),
+            outside,
+            inside,
+            fused,
         }
     }
 
@@ -208,6 +228,12 @@ impl<S: Scalar + Send + Sync + 'static> LayerK<S> {
             for (_, fr) in colorings.iter_mut() {
                 setup(fr);
             }
+            // Without post-transformations and coloring loops the iterations need no hook
+            // (`color_final` sets what an empty loop would).
+            let every = post.on || colorings.iter().any(|(k, _)| k.has_loop());
+            if let (None, Some(code), false) = (&self.pert, &self.fused, post.on) {
+                return Some((self.fractal.run_fused(code, &mut f.fractal, maxit, &mut colorings), post));
+            }
             let hook = |h: Hook<S>| match h {
                 Hook::Init(z) => {
                     push(&mut post, z);
@@ -230,7 +256,8 @@ impl<S: Scalar + Send + Sync + 'static> LayerK<S> {
                 Some((pert, orbit, bla)) => {
                     self.fractal.run_perturbed(&mut f.fractal, maxit, Deep { pert, orbit, bla: bla.as_ref() }, d, dseed, hook)
                 }
-                None => self.fractal.run_with(&mut f.fractal, maxit, hook),
+                None if every => self.fractal.run_with(&mut f.fractal, maxit, hook),
+                None => self.fractal.run_with_init(&mut f.fractal, maxit, hook),
             }
         };
         // The step that escaped ran no hook.

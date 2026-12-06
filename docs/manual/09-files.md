@@ -110,6 +110,11 @@ The CPU renderer (also used without a graphics card) guesses: blocks whose borde
 the set with one color are filled without computing them, which makes views with large
 inside areas two to three times faster. Formulas whose inside has holes can lose small details
 that way; `--no-guess` (before the command, for all of them) computes every pixel.
+The CPU renderer translates the formulas, colorings and transformations to machine code
+before it starts: the same images, typically 1.2 to 3 times faster, and much faster with
+coloring formulas that run every iteration (orbit traps). Formulas that compute with colors or
+images, distance estimation and deep zooms run without it. The environment variable
+`RFR_JIT=0` turns the translation off.
 `info` shows the graphics card, the denoiser and the settings folder.
 
 `rfr-cli animate` renders a document's animation into a movie or PNG images (see
