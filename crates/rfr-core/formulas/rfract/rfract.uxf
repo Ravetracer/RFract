@@ -46,6 +46,31 @@ default:
   endparam
 }
 
+LinearMap {
+; A linear map around a center: the x axis goes to a, the y axis to b. Stretches, shears and
+; mirrors the plane (parameter files with stretched or skewed views use it).
+transform:
+  complex p = #pixel - @center
+  #pixel = @center + real(p) * @a + imag(p) * @b
+default:
+  title = "Linear map"
+  complex param center
+    caption = "Center"
+    default = (0, 0)
+    hint = "Fixed point of the map."
+  endparam
+  complex param a
+    caption = "x axis to"
+    default = (1, 0)
+    hint = "Where a step of 1 along x goes."
+  endparam
+  complex param b
+    caption = "y axis to"
+    default = (0, 1)
+    hint = "Where a step of 1 along y goes."
+  endparam
+}
+
 Mirror {
 ; Mirrors one side of a line onto the other.
 global:

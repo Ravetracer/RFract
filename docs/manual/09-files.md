@@ -30,7 +30,7 @@ instead.
 
 !!! note
     Differences to expect: one view for all layers (the bottom layer's), no stretched or
-    skewed views, and colors that may differ in density where a standard coloring is mapped
+    skewed views in `.upr` files, and colors that may differ in density where a standard coloring is mapped
     onto a built-in method. Parameter files stored in the compressed format are not read.
 
 FractInt `.par` files bring the fractal type with its parameters and functions, the view
@@ -41,10 +41,21 @@ color (a palette entry, `maxiter`, `bof60`, `bof61`, `zmag`, `atan`, `epscross`)
 in the formula folders; without a palette the image uses FractInt's default (VGA) palette.
 `type=formula` images take their formula from the formula folders (`formulafile=`,
 `formulaname=`). The escape-time types and `cellular` are RFract's *FractInt types* (see the
-Formulas chapter). The orbit types icons, icons3d (shown flat), latoocarfian, martin, chip,
-quadruptwo, threeply, hopalong and gingerbreadman become density layers with RFract's
-attractors: many orbits counted per pixel, where FractInt draws a single one. IFS, L-system,
-bifurcation and the 3D orbit types (lorenz, rossler, kamtorus, …) are not available yet.
+Formulas chapter). The orbit types become density layers with RFract's attractors: many
+orbits counted per pixel, where FractInt draws a single one. These are icons, latoocarfian,
+martin, chip, quadruptwo, threeply, hopalong, gingerbreadman, popcorn, henon, kamtorus,
+julia_inverse, mandelcloud, dynamic and the bifurcation types (bifurcation, biflambda,
+bif+sinpi, bif=sinpi, bifstewart, bifmay). The 3D orbit types (lorenz, lorenz3d, rossler3d,
+pickover, icons3d) keep FractInt's viewing angles and perspective (the *xrot*, *yrot*, *zrot*,
+*shift* and *eye* parameters of the formula). `type=ifs` and `type=lsystem` images read their
+system from the `.ifs` or `.l` file named in the parameter file (`ifsfile=`, `lfile=`; looked
+up next to the parameter file and in the formula folders).
+
+FractInt draws on a 4:3 screen: corners of another shape stretch the image. RFract keeps the
+4:3 image and adds a *Linear map* transformation that stretches the plane in the same way;
+bifurcation layers get the stretch through their *stretch* parameter. Other density layers are
+shown unstretched (noted in *Import notes*). Not available: ant, diffusion, plasma, julibrot,
+ifs3d and the test type; stereo pairs are shown as one image.
 
 ## Export
 

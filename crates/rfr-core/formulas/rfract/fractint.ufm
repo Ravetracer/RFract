@@ -1454,3 +1454,883 @@ default:
     hint = "Real part: the number of states k and the radius r as k·10 + r (21 … 61, 22 … 42, 23 … 27). Imaginary part: the generation of the first row."
   endparam
 }
+
+mandel4 {
+; z = z⁴ + c with c the point; the orbit also ends when z² alone escapes.
+init:
+  z = #pixel + @p1
+loop:
+  complex w = sqr(z)
+  if |w| < @bailout
+    z = sqr(w) + #pixel
+  else
+    z = w
+  endif
+bailout:
+  |z| < @bailout
+default:
+  title = "mandel4"
+  center = (0, 0)
+  magn = 1
+  maxiter = 150
+  complex param p1
+    caption = "Perturbation"
+    default = (0, 0)
+  endparam
+  float param bailout
+    caption = "Bailout"
+    default = 4
+    hint = "Escape threshold of |z| (squared magnitude)."
+  endparam
+}
+
+julia4 {
+; z = z⁴ + p1, starting at the point; the orbit also ends when z² alone escapes.
+init:
+  z = #pixel
+loop:
+  complex w = sqr(z)
+  if |w| < @bailout
+    z = sqr(w) + @p1
+  else
+    z = w
+  endif
+bailout:
+  |z| < @bailout
+default:
+  title = "julia4"
+  center = (0, 0)
+  magn = 1
+  maxiter = 150
+  complex param p1
+    caption = "Constant"
+    default = (0.6, 0.55)
+  endparam
+  float param bailout
+    caption = "Bailout"
+    default = 4
+    hint = "Escape threshold of |z| (squared magnitude)."
+  endparam
+}
+
+manzzpwr {
+; z = z^n + z^z + c with c the point and n the whole part of real(p2).
+init:
+  z = #pixel + @p1
+  int n = trunc(real(@p2))
+loop:
+  z = z^n + z^z + #pixel
+bailout:
+  |z| < @bailout
+default:
+  title = "manzzpwr"
+  center = (-0.5, 0)
+  magn = 1
+  maxiter = 150
+  complex param p1
+    caption = "Perturbation"
+    default = (0, 0)
+  endparam
+  complex param p2
+    caption = "Exponent"
+    default = (2, 0)
+    hint = "Real part: the whole power n."
+  endparam
+  float param bailout
+    caption = "Bailout"
+    default = 4
+    hint = "Escape threshold of |z| (squared magnitude)."
+  endparam
+}
+
+julzzpwr {
+; z = z^n + z^z + p1, starting at the point; n the whole part of real(p2).
+init:
+  z = #pixel
+  int n = trunc(real(@p2))
+loop:
+  z = z^n + z^z + @p1
+bailout:
+  |z| < @bailout
+default:
+  title = "julzzpwr"
+  center = (0, 0)
+  magn = 1
+  maxiter = 150
+  complex param p1
+    caption = "Constant"
+    default = (-0.3, 0.3)
+  endparam
+  complex param p2
+    caption = "Exponent"
+    default = (2, 0)
+    hint = "Real part: the whole power n."
+  endparam
+  float param bailout
+    caption = "Bailout"
+    default = 4
+    hint = "Escape threshold of |z| (squared magnitude)."
+  endparam
+}
+
+manfn+exp {
+; z = fn1(z) + e^z + c with c the point.
+init:
+  z = #pixel + @p1
+loop:
+  if abs(real(z)) >= 640
+    z = (1e10, 0)
+  else
+    z = @fn1(z) + exp(z) + #pixel
+  endif
+bailout:
+  |z| < @bailout
+default:
+  title = "manfn+exp"
+  center = (0, 0)
+  magn = 0.25
+  maxiter = 150
+  complex param p1
+    caption = "Perturbation"
+    default = (0, 0)
+  endparam
+  func fn1
+    caption = "Function"
+    default = sin()
+  endfunc
+  float param bailout
+    caption = "Bailout"
+    default = 4
+    hint = "Escape threshold of |z| (squared magnitude)."
+  endparam
+}
+
+julfn+exp {
+; z = fn1(z) + e^z + p1, starting at the point.
+init:
+  z = #pixel
+loop:
+  if abs(real(z)) >= 640
+    z = (1e10, 0)
+  else
+    z = @fn1(z) + exp(z) + @p1
+  endif
+bailout:
+  |z| < @bailout
+default:
+  title = "julfn+exp"
+  center = (0, 0)
+  magn = 0.5
+  maxiter = 150
+  complex param p1
+    caption = "Constant"
+    default = (0, 0)
+  endparam
+  func fn1
+    caption = "Function"
+    default = sin()
+  endfunc
+  float param bailout
+    caption = "Bailout"
+    default = 4
+    hint = "Escape threshold of |z| (squared magnitude)."
+  endparam
+}
+
+sierpinski {
+; The Sierpinski gasket as an escape-time set: z is doubled, then shifted back by one where
+; its old imaginary part (or else real part) was above one half.
+init:
+  z = #pixel
+loop:
+  float x = real(z)
+  float y = imag(z)
+  float nx = x + x
+  float ny = y + y
+  if y > 0.5
+    ny = ny - 1
+  elseif x > 0.5
+    nx = nx - 1
+  endif
+  z = (nx, ny)
+bailout:
+  |z| < @bailout
+default:
+  title = "sierpinski"
+  center = (0.4, 0.4)
+  magn = 1.154
+  maxiter = 150
+  float param bailout
+    caption = "Bailout"
+    default = 127
+    hint = "Escape threshold of |z| (squared magnitude)."
+  endparam
+}
+
+tims_error {
+; A coding slip kept as a fractal: n = fn1(z), then x' = nx·tx − ny·ty and
+; y' = x'·ty − ny·tx (with the new x') plus c, t = z₀^(z₀ − 1), c the point.
+init:
+  z = #pixel + @p1
+  complex t = z^(z - 1)
+loop:
+  complex n = @fn1(z)
+  float nx = real(n) * real(t) - imag(n) * imag(t)
+  float ny = nx * imag(t) - imag(n) * real(t)
+  z = (nx, ny) + #pixel
+bailout:
+  |z| < @bailout
+default:
+  title = "tim's_error"
+  center = (0.7, 0)
+  magn = 0.556
+  maxiter = 150
+  complex param p1
+    caption = "Perturbation"
+    default = (0, 0)
+  endparam
+  func fn1
+    caption = "Function"
+    default = sin()
+  endfunc
+  float param bailout
+    caption = "Bailout"
+    default = 4
+    hint = "Escape threshold of |z| (squared magnitude)."
+  endparam
+}
+
+circle {
+; Rings of the squared distance from the origin: palette entry = whole part of
+; real(p1)·|pixel|, modulo 256. The orbit ends after one step; z holds the palette position.
+; Color it with "Value of z".
+init:
+  float v = trunc(real(@p1) * |#pixel|)
+  z = ((v - 256 * floor(v / 256)) / 256, 0)
+loop:
+  z = z
+bailout:
+  false
+default:
+  title = "circle"
+  center = (0, 0)
+  magn = 1
+  maxiter = 2
+  complex param p1
+    caption = "Magnification"
+    default = (200000, 0)
+    hint = "Real part: the factor of the squared distance."
+  endparam
+}
+
+complexbasin {
+; Newton's method for z^a = b with complex a = p1, b = p2, colored by the root found: the
+; orbit ends when z^a is within 0.03 of b, z then holds the palette position of the root
+; (the turn of a·log z). Color it with "Value of z".
+init:
+  z = #pixel
+  bool done = false
+loop:
+  complex w = z^(@p1 - 1)
+  complex n = w * z
+  if |n - @p2| < 0.001
+    complex q = z
+    if abs(imag(q)) < 0.01
+      q = (real(q), 0)
+    endif
+    float turn = imag(log(q) * @p1) / (2 * #pi)
+    float k = round(turn) + 2
+    if k < 0
+      k = k + 128
+    endif
+    z = ((k - 256 * floor(k / 256)) / 256, 0)
+    done = true
+  else
+    z = (n * (@p1 - 1) + @p2) / (w * @p1)
+  endif
+bailout:
+  done == false
+default:
+  title = "complexbasin"
+  center = (0, 0)
+  magn = 1
+  maxiter = 150
+  complex param p1
+    caption = "Degree a"
+    default = (3, 0)
+    hint = "The complex power."
+  endparam
+  complex param p2
+    caption = "Root b"
+    default = (1, 0)
+    hint = "The value of z^a to solve for."
+  endparam
+}
+
+cmplxmarksmand {
+; z = c^(p2 − 1) · z² + c with c the point and a complex exponent p2.
+init:
+  z = #pixel + @p1
+  complex k = #pixel^(@p2 - 1)
+loop:
+  z = k * sqr(z) + #pixel
+bailout:
+  |z| < @bailout
+default:
+  title = "cmplxmarksmand"
+  center = (0, 0)
+  magn = 1
+  maxiter = 150
+  complex param p1
+    caption = "Perturbation"
+    default = (0, 0)
+  endparam
+  complex param p2
+    caption = "Exponent"
+    default = (1, 0)
+  endparam
+  float param bailout
+    caption = "Bailout"
+    default = 4
+    hint = "Escape threshold of |z| (squared magnitude)."
+  endparam
+}
+
+cmplxmarksjul {
+; z = p1^(p2 − 1) · z² + p1, starting at the point, with a complex exponent p2.
+init:
+  z = #pixel
+  complex k = @p1^(@p2 - 1)
+loop:
+  z = k * sqr(z) + @p1
+bailout:
+  |z| < @bailout
+default:
+  title = "cmplxmarksjul"
+  center = (0, 0)
+  magn = 1
+  maxiter = 150
+  complex param p1
+    caption = "Constant"
+    default = (0.3, 0.6)
+  endparam
+  complex param p2
+    caption = "Exponent"
+    default = (1, 0)
+  endparam
+  float param bailout
+    caption = "Bailout"
+    default = 4
+    hint = "Escape threshold of |z| (squared magnitude)."
+  endparam
+}
+
+volterra-lotka {
+; A predator-prey model integrated in two half steps: u = x − xy, w = xy − y,
+; a = x + p·u, b = y + p·w, x' = x + h/2·(u + a − ab), y' = y + h/2·(w − b + ab) with
+; h = real(p1), p = imag(p1), both clamped to 0 … 1.
+init:
+  z = #pixel
+  float h = min(max(real(@p1), 0), 1) / 2
+  float p = min(max(imag(@p1), 0), 1)
+loop:
+  float x = real(z)
+  float y = imag(z)
+  float xy = x * y
+  float u = x - xy
+  float w = xy - y
+  float a = x + p * u
+  float b = y + p * w
+  float ab = a * b
+  z = (x + h * (u + a - ab), y + h * (w - b + ab))
+bailout:
+  |z| < @bailout
+default:
+  title = "volterra-lotka"
+  center = (3, 2.25)
+  magn = 0.667
+  maxiter = 150
+  complex param p1
+    caption = "h, p"
+    default = (0.739, 0.739)
+    hint = "Real part: the step h. Imaginary part: the weight p of the second half step."
+  endparam
+  float param bailout
+    caption = "Bailout"
+    default = 256
+    hint = "Escape threshold of |z| (squared magnitude)."
+  endparam
+}
+
+escher_julia {
+; z = z², and the orbit also ends when 15·z lies in the filled Julia set of p1: those points
+; form level sets (palette entry 3·n modulo 255 plus 1 at step n), the others count their
+; steps. z holds the palette position. Color it with "Value of z".
+init:
+  z = #pixel
+  int n = 0
+  bool done = false
+loop:
+  n = n + 1
+  complex w = sqr(z)
+  complex t = w * 15
+  float size = 0
+  int k = 0
+  while size <= @bailout && k < #maxiter
+    t = sqr(t) + @p1
+    size = |t|
+    k = k + 1
+  endwhile
+  if size > @bailout
+    z = w
+    if |w| >= @bailout
+      int e = n
+      if e >= 256
+        e = (e - 1) % 255 + 1
+      endif
+      z = (e / 256.0, 0)
+      done = true
+    endif
+  else
+    z = (((3 * n) % 255 + 1) / 256.0, 0)
+    done = true
+  endif
+bailout:
+  done == false
+default:
+  title = "escher_julia"
+  center = (0, 0)
+  magn = 1.25
+  maxiter = 150
+  complex param p1
+    caption = "Target Julia"
+    default = (0.32, 0.043)
+    hint = "The constant of the Julia set that the scaled orbit is tested against."
+  endparam
+  float param bailout
+    caption = "Bailout"
+    default = 4
+    hint = "Escape threshold of |z| (squared magnitude)."
+  endparam
+}
+
+mandelbrotmix4 {
+; z = k·(a·z^b + d·z^f) + c with c = fn1(point), a, b = p1, d, f = p2, k = real(p3) + 1;
+; z starts at the critical point (−a·b/(f·d))^(1/(f − b)). Bailout 0: imag(p3) + 100.
+; real(p4) < 0 takes the other branch of the critical point's power.
+init:
+  float a = real(@p1)
+  float b = imag(@p1)
+  float d = real(@p2)
+  float f = imag(@p2)
+  float k = real(@p3) + 1
+  float j = 1 / (f - b)
+  float g = 1 / f
+  float h = 1 / d
+  float m = -a * b * g * h
+  if m > 0
+    z = (m^j, 0)
+  elseif m == 0
+    z = 0
+  else
+    int s = 0
+    if a < 0
+      s = s + 8
+    endif
+    if b < 0
+      s = s + 4
+    endif
+    if g < 0
+      s = s + 2
+    endif
+    if h < 0
+      s = s + 1
+    endif
+    float th = #pi
+    if s == 0 || s == 6 || s == 9 || s == 10
+      th = -#pi
+    endif
+    if real(@p4) < 0
+      th = -th
+    endif
+    z = (-m)^j * (cos(j * th), sin(j * th))
+  endif
+  complex c = @fn1(#pixel)
+  float limit = @bailout
+  if limit == 0
+    limit = imag(@p3) + 100
+  endif
+loop:
+  z = k * (a * z^b + d * z^f) + c
+bailout:
+  |z| < limit
+default:
+  title = "mandelbrotmix4"
+  center = (-0.5, 0)
+  magn = 1
+  maxiter = 150
+  complex param p1
+    caption = "a, b"
+    default = (0.05, 3)
+  endparam
+  complex param p2
+    caption = "d, f"
+    default = (-1.5, -2)
+  endparam
+  complex param p3
+    caption = "k − 1, bailout − 100"
+    default = (0, 0)
+  endparam
+  complex param p4
+    caption = "Branch"
+    default = (0, 0)
+    hint = "Real part below 0: the other branch of the start value."
+  endparam
+  func fn1
+    caption = "Function"
+    default = ident()
+  endfunc
+  float param bailout
+    caption = "Bailout"
+    default = 0
+    hint = "Escape threshold of |z| (squared magnitude); 0 takes imag(p3) + 100."
+  endparam
+}
+
+dividebrot5 {
+; z = z² / (z^(2 − a) + b) + c with c the point, a = whole part of real(p1),
+; b = imag(p1); z starts at 0 (where z^x counts as 1).
+init:
+  z = 0
+  float e = -(trunc(real(@p1)) - 2)
+  float b = imag(@p1) + 1e-20
+loop:
+  complex t = (1, 0)
+  if z != 0
+    t = exp(log(z) * e)
+  endif
+  z = sqr(z) / (t + b) + #pixel
+bailout:
+  |z| < @bailout
+default:
+  title = "dividebrot5"
+  center = (-0.5, 0)
+  magn = 1
+  maxiter = 150
+  complex param p1
+    caption = "a, b"
+    default = (2, 0)
+  endparam
+  float param bailout
+    caption = "Bailout"
+    default = 16
+    hint = "Escape threshold of |z| (squared magnitude)."
+  endparam
+}
+
+quat {
+; Quaternions q = q² + c, c = (point, p2), q starting at 0; the plane shows the first two
+; components of c.
+init:
+  z = 0
+  float q2 = 0
+  float q3 = 0
+  bool out = false
+loop:
+  float a0 = real(z)
+  float a1 = imag(z)
+  if a0 * a0 + a1 * a1 + q2 * q2 + q3 * q3 > @bailout
+    out = true
+  else
+    z = (a0 * a0 - a1 * a1 - q2 * q2 - q3 * q3 + real(#pixel), 2 * a0 * a1 + imag(#pixel))
+    float n2 = 2 * a0 * q2 + real(@p2)
+    q3 = 2 * a0 * q3 + imag(@p2)
+    q2 = n2
+  endif
+bailout:
+  out == false
+default:
+  title = "quat"
+  center = (0, 0)
+  magn = 1
+  maxiter = 150
+  complex param p1
+    caption = "Not used"
+    default = (0, 0)
+  endparam
+  complex param p2
+    caption = "cj, ck"
+    default = (0, 0)
+    hint = "The third and fourth components of c."
+  endparam
+  float param bailout
+    caption = "Bailout"
+    default = 64
+    hint = "Escape threshold of the squared magnitude of q."
+  endparam
+}
+
+quatjul {
+; Quaternion Julia set q = q² + c, c = (p1, p2), q starting at (point, p3).
+init:
+  z = #pixel
+  float q2 = real(@p3)
+  float q3 = imag(@p3)
+  bool out = false
+loop:
+  float a0 = real(z)
+  float a1 = imag(z)
+  if a0 * a0 + a1 * a1 + q2 * q2 + q3 * q3 > @bailout
+    out = true
+  else
+    z = (a0 * a0 - a1 * a1 - q2 * q2 - q3 * q3 + real(@p1), 2 * a0 * a1 + imag(@p1))
+    float n2 = 2 * a0 * q2 + real(@p2)
+    q3 = 2 * a0 * q3 + imag(@p2)
+    q2 = n2
+  endif
+bailout:
+  out == false
+default:
+  title = "quatjul"
+  center = (0, 0)
+  magn = 1
+  maxiter = 150
+  complex param p1
+    caption = "c1, ci"
+    default = (-0.745, 0)
+  endparam
+  complex param p2
+    caption = "cj, ck"
+    default = (0.113, 0.05)
+  endparam
+  complex param p3
+    caption = "Start zj, zk"
+    default = (0, 0)
+  endparam
+  float param bailout
+    caption = "Bailout"
+    default = 64
+    hint = "Escape threshold of the squared magnitude of q."
+  endparam
+}
+
+hypercomplex {
+; Hypercomplex numbers h = fn1(h) + c, c = (point, p2), h starting at 0; fn1 works on the
+; two complex halves (x − t, y + z) and (x + t, y − z).
+init:
+  z = 0
+  float h2 = 0
+  float h3 = 0
+loop:
+  complex a = (real(z) - h3, imag(z) + h2)
+  complex b = (real(z) + h3, imag(z) - h2)
+  complex fa = @fn1(a)
+  complex fb = @fn1(b)
+  z = ((real(fa) + real(fb)) / 2 + real(#pixel), (imag(fa) + imag(fb)) / 2 + imag(#pixel))
+  h2 = (imag(fa) - imag(fb)) / 2 + real(@p2)
+  h3 = (real(fb) - real(fa)) / 2 + imag(@p2)
+bailout:
+  |z| + h2 * h2 + h3 * h3 <= @bailout
+default:
+  title = "hypercomplex"
+  center = (0, 0)
+  magn = 1
+  maxiter = 150
+  complex param p1
+    caption = "Not used"
+    default = (0, 0)
+  endparam
+  complex param p2
+    caption = "cj, ck"
+    default = (0, 0)
+    hint = "The third and fourth components of c."
+  endparam
+  func fn1
+    caption = "Function"
+    default = sqr()
+  endfunc
+  float param bailout
+    caption = "Bailout"
+    default = 64
+    hint = "Escape threshold of the squared magnitude of h."
+  endparam
+}
+
+hypercomplexj {
+; Hypercomplex Julia set h = fn1(h) + c, c = (p1, p2), h starting at (point, p3).
+init:
+  z = #pixel
+  float h2 = real(@p3)
+  float h3 = imag(@p3)
+loop:
+  complex a = (real(z) - h3, imag(z) + h2)
+  complex b = (real(z) + h3, imag(z) - h2)
+  complex fa = @fn1(a)
+  complex fb = @fn1(b)
+  z = ((real(fa) + real(fb)) / 2 + real(@p1), (imag(fa) + imag(fb)) / 2 + imag(@p1))
+  h2 = (imag(fa) - imag(fb)) / 2 + real(@p2)
+  h3 = (real(fb) - real(fa)) / 2 + imag(@p2)
+bailout:
+  |z| + h2 * h2 + h3 * h3 <= @bailout
+default:
+  title = "hypercomplexj"
+  center = (0, 0)
+  magn = 1
+  maxiter = 150
+  complex param p1
+    caption = "c1, ci"
+    default = (-0.745, 0)
+  endparam
+  complex param p2
+    caption = "cj, ck"
+    default = (0.113, 0.05)
+  endparam
+  complex param p3
+    caption = "Start hj, hk"
+    default = (0, 0)
+  endparam
+  func fn1
+    caption = "Function"
+    default = sqr()
+  endfunc
+  float param bailout
+    caption = "Bailout"
+    default = 64
+    hint = "Escape threshold of the squared magnitude of h."
+  endparam
+}
+
+frothybasin {
+; z = z² + conj(z·(−1 + a·i)) has two to six attracting cycles on three lines; the orbit ends
+; when it reaches one, and z holds the palette position: a block of shades per attractor,
+; the shade the step count (or its share of the limit with p1's imaginary part 1). Points
+; that find no attractor get entry 0. real(p1) = 2 maps twice per step. Color it with
+; "Value of z".
+init:
+  bool twice = real(@p1) == 2
+  bool alt = imag(@p1) != 0
+  float a = real(@p2)
+  float ha = a / 2
+  int attractors = 3
+  if abs(a) <= 1.028713768218725
+    if twice
+      attractors = 6
+    endif
+  else
+    attractors = 2
+    if twice
+      attractors = 3
+    endif
+  endif
+  float q = 3 * a * a / 4
+  float t1 = -0.25 - q
+  float t2 = t1 * t1 - t1 - q
+  float t3 = t2 * t2 - t2 - q
+  float t4 = t3 * t3 - t3 - q
+  float s = sqrt(3) / 2
+  float l1 = -t1 / 2 - ha * s
+  float l2 = -t2 / 2 - ha * s
+  float l3 = -t3 / 2 - ha * s
+  float l4 = -t4 / 2 - ha * s
+  float r1 = -t1 / 2 + ha * s
+  float r2 = -t2 / 2 + ha * s
+  float r3 = -t3 / 2 + ha * s
+  float r4 = -t4 / 2 + ha * s
+  int shades = 255 / max(3, attractors)
+  int n = 0
+  int found = 0
+  bool stop = false
+  z = #pixel
+loop:
+  float x = real(z)
+  float y = imag(z)
+  float nx = x * x - y * y - x - a * y
+  y = y + 2 * x * y - a * x
+  x = nx
+  if twice
+    nx = x * x - y * y - x - a * y
+    y = y + 2 * x * y - a * x
+    x = nx
+  endif
+  n = n + 1
+  if abs(ha - y) < 1e-6 && x >= t1 && x <= t2
+    if (!twice && attractors == 2) || (twice && attractors == 3)
+      found = 1
+    elseif x <= t3
+      found = 1
+    elseif x >= t4
+      found = 1
+      if twice
+        found = 2
+      endif
+    endif
+  elseif abs(sqrt(3) * x - a - y) < 1e-6 && x <= r1 && x >= r2
+    if !twice && attractors == 2
+      found = 2
+    elseif twice && attractors == 3
+      found = 3
+    elseif x >= r3
+      found = 2
+      if twice
+        found = 4
+      endif
+    elseif x <= r4
+      found = 3
+      if twice
+        found = 6
+      endif
+    endif
+  elseif abs(-sqrt(3) * x - a - y) < 1e-6 && x <= l1 && x >= l2
+    if !twice && attractors == 2
+      found = 2
+    elseif twice && attractors == 3
+      found = 2
+    elseif x >= l3
+      found = 3
+      if twice
+        found = 5
+      endif
+    elseif x <= l4
+      found = 2
+      if twice
+        found = 3
+      endif
+    endif
+  endif
+  z = (x, y)
+  if found > 0
+    int c = n
+    if c > shades
+      c = shades
+    endif
+    if alt
+      c = trunc(shades * n / #maxiter)
+    endif
+    if c == 0
+      c = 1
+    endif
+    c = c + shades * (found - 1)
+    z = (c / 256.0, 0)
+    stop = true
+  elseif x * x + y * y >= 7
+    z = 0
+    stop = true
+  endif
+bailout:
+  stop == false
+default:
+  title = "frothybasin"
+  center = (0, -0.255)
+  magn = 0.714
+  maxiter = 150
+  complex param p1
+    caption = "Mapping, shading"
+    default = (1, 0)
+    hint = "Real part 2: map twice per step (more attractors). Imaginary part 1: shade by the share of the iteration limit."
+  endparam
+  complex param p2
+    caption = "a"
+    default = (1.028713768218725, 0)
+    hint = "Real part: the constant a."
+  endparam
+}

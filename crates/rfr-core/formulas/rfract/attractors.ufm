@@ -527,3 +527,721 @@ default:
   magn = 0.23
   maxiter = 1000
 }
+
+Henon {
+; x' = 1 + y − a·x², y' = b·x
+init:
+  z = #pixel
+loop:
+  z = (1 + imag(z) - @a * sqr(real(z)), @b * real(z))
+bailout:
+  |z| < 1e10
+default:
+  title = "Hénon"
+  center = (0, 0)
+  magn = 1.07
+  maxiter = 1000
+  float param a
+    caption = "a"
+    default = 1.4
+  endparam
+  float param b
+    caption = "b"
+    default = 0.3
+  endparam
+}
+
+Lorenz3D {
+; The Lorenz flow and its one-, three- and four-lobed variants, integrated with Euler steps
+; of size dt and seen through a 3D view. The start is (x, y) of the point and z = 1.
+init:
+  float x = real(#pixel)
+  float y = imag(#pixel)
+  float h = 1
+  float c1 = cos(@xrot * #pi / 180)
+  float s1 = sin(@xrot * #pi / 180)
+  float c2 = cos(@yrot * #pi / 180)
+  float s2 = sin(@yrot * #pi / 180)
+  float c3 = cos(@zrot * #pi / 180)
+  float s3 = sin(@zrot * #pi / 180)
+  float dt = @dt
+  float adt = @a * dt
+  float bdt = @b * dt
+  float cdt = @c * dt
+loop:
+  float xdt = x * dt
+  float ydt = y * dt
+  float zdt = h * dt
+  float nrm = sqrt(x * x + y * y)
+  float dx = 0
+  float dy = 0
+  float dz = 0
+  if @lobes == 1
+    dx = (-adt - dt) * x + (adt - bdt) * y + (dt - adt) * nrm + ydt * h
+    dy = (bdt - adt) * x - (adt + dt) * y + (bdt + adt) * nrm - xdt * h - nrm * zdt
+    dz = ydt / 2 - cdt * h
+  elseif @lobes == 3
+    dx = (-(adt + dt) * x + (adt - bdt + zdt) * y) / 3 + ((dt - adt) * (x * x - y * y) + 2 * (bdt + adt - zdt) * x * y) / (3 * nrm)
+    dy = ((bdt - adt - zdt) * x - (adt + dt) * y) / 3 + (2 * (adt - dt) * x * y + (bdt + adt - zdt) * (x * x - y * y)) / (3 * nrm)
+    dz = (3 * xdt * x * y - ydt * y * y) / 2 - cdt * h
+  elseif @lobes == 4
+    float r2 = 2 * (x * x + y * y)
+    dx = (-adt * x * x * x + (2 * adt + bdt - zdt) * x * x * y + (adt - 2 * dt) * x * y * y + (zdt - bdt) * y * y * y) / r2
+    dy = ((bdt - zdt) * x * x * x + (adt - 2 * dt) * x * x * y + (-2 * adt - bdt + zdt) * x * y * y - adt * y * y * y) / r2
+    dz = 2 * xdt * x * x * y - 2 * xdt * y * y * y - cdt * h
+  else
+    dx = -adt * x + adt * y
+    dy = bdt * x - ydt - h * xdt
+    dz = -cdt * h + x * ydt
+  endif
+  x = x + dx
+  y = y + dy
+  h = h + dz
+  ; The view: rotations about x, y and z, the shift, then the perspective.
+  float v1 = y * c1 + h * s1
+  float v2 = h * c1 - y * s1
+  float v0 = x * c2 - v2 * s2
+  v2 = x * s2 + v2 * c2 + @shiftz
+  float u0 = v0 * c3 + v1 * s3 + real(@shift)
+  float u1 = v1 * c3 - v0 * s3 + imag(@shift)
+  if @eye == 0
+    z = (u0, u1)
+  elseif @eye - v2 >= 0
+    z = (1e9, 1e9)
+  else
+    z = (u0 * @eye / (@eye - v2), u1 * @eye / (@eye - v2))
+  endif
+bailout:
+  abs(x) + abs(y) + abs(h) < 1e10
+default:
+  title = "Lorenz 3D"
+  center = (0, 0)
+  magn = 0.05
+  maxiter = 5000
+  float param dt
+    caption = "Step dt"
+    default = 0.02
+    hint = "Time step of the integration."
+  endparam
+  float param a
+    caption = "a"
+    default = 5
+  endparam
+  float param b
+    caption = "b"
+    default = 15
+  endparam
+  float param c
+    caption = "c"
+    default = 1
+  endparam
+  int param lobes
+    caption = "Lobes"
+    default = 2
+    min = 1
+    max = 4
+    hint = "2: the original Lorenz flow; 1, 3 and 4: the variants with that many lobes."
+  endparam
+  float param xrot
+    caption = "Rotation x"
+    default = 60
+    hint = "Rotation of the view about the x axis, in degrees (applied first)."
+  endparam
+  float param yrot
+    caption = "Rotation y"
+    default = 30
+    hint = "Rotation of the view about the y axis, in degrees."
+  endparam
+  float param zrot
+    caption = "Rotation z"
+    default = 0
+    hint = "Rotation of the view about the z axis, in degrees (applied last)."
+  endparam
+  complex param shift
+    caption = "Shift"
+    default = (0, 0)
+    hint = "Moves the rotated points in the plane."
+  endparam
+  float param shiftz
+    caption = "Shift in depth"
+    default = 0
+    hint = "Moves the rotated points along the viewing direction (matters with a perspective)."
+  endparam
+  float param eye
+    caption = "Eye"
+    default = 0
+    hint = "Depth of the eye for a perspective view (negative, in front of the points); 0: parallel view."
+  endparam
+}
+
+Rossler3D {
+; The Rössler flow integrated with Euler steps of size dt, seen through a 3D view. The start
+; is (x, y) of the point and z = 1.
+init:
+  float x = real(#pixel)
+  float y = imag(#pixel)
+  float h = 1
+  float c1 = cos(@xrot * #pi / 180)
+  float s1 = sin(@xrot * #pi / 180)
+  float c2 = cos(@yrot * #pi / 180)
+  float s2 = sin(@yrot * #pi / 180)
+  float c3 = cos(@zrot * #pi / 180)
+  float s3 = sin(@zrot * #pi / 180)
+  float dt = @dt
+loop:
+  float xdt = x * dt
+  float ydt = y * dt
+  float dx = -ydt - h * dt
+  float dy = xdt + y * @a * dt
+  float dz = @b * dt + h * xdt - h * @c * dt
+  x = x + dx
+  y = y + dy
+  h = h + dz
+  ; The view: rotations about x, y and z, the shift, then the perspective.
+  float v1 = y * c1 + h * s1
+  float v2 = h * c1 - y * s1
+  float v0 = x * c2 - v2 * s2
+  v2 = x * s2 + v2 * c2 + @shiftz
+  float u0 = v0 * c3 + v1 * s3 + real(@shift)
+  float u1 = v1 * c3 - v0 * s3 + imag(@shift)
+  if @eye == 0
+    z = (u0, u1)
+  elseif @eye - v2 >= 0
+    z = (1e9, 1e9)
+  else
+    z = (u0 * @eye / (@eye - v2), u1 * @eye / (@eye - v2))
+  endif
+bailout:
+  abs(x) + abs(y) + abs(h) < 1e10
+default:
+  title = "Rössler 3D"
+  center = (0, 0)
+  magn = 0.05
+  maxiter = 5000
+  float param dt
+    caption = "Step dt"
+    default = 0.04
+    hint = "Time step of the integration."
+  endparam
+  float param a
+    caption = "a"
+    default = 0.2
+  endparam
+  float param b
+    caption = "b"
+    default = 0.2
+  endparam
+  float param c
+    caption = "c"
+    default = 5.7
+  endparam
+  float param xrot
+    caption = "Rotation x"
+    default = 60
+    hint = "Rotation of the view about the x axis, in degrees (applied first)."
+  endparam
+  float param yrot
+    caption = "Rotation y"
+    default = 30
+    hint = "Rotation of the view about the y axis, in degrees."
+  endparam
+  float param zrot
+    caption = "Rotation z"
+    default = 0
+    hint = "Rotation of the view about the z axis, in degrees (applied last)."
+  endparam
+  complex param shift
+    caption = "Shift"
+    default = (0, 0)
+    hint = "Moves the rotated points in the plane."
+  endparam
+  float param shiftz
+    caption = "Shift in depth"
+    default = 0
+    hint = "Moves the rotated points along the viewing direction (matters with a perspective)."
+  endparam
+  float param eye
+    caption = "Eye"
+    default = 0
+    hint = "Depth of the eye for a perspective view (negative, in front of the points); 0: parallel view."
+  endparam
+}
+
+Pickover3D {
+; x' = sin(a·y) − z·cos(b·x), y' = z·sin(c·x) − cos(d·y), z' = sin(x), seen through a 3D
+; view. The start is (x, y) of the point and z = 1.
+init:
+  float x = real(#pixel)
+  float y = imag(#pixel)
+  float h = 1
+  float c1 = cos(@xrot * #pi / 180)
+  float s1 = sin(@xrot * #pi / 180)
+  float c2 = cos(@yrot * #pi / 180)
+  float s2 = sin(@yrot * #pi / 180)
+  float c3 = cos(@zrot * #pi / 180)
+  float s3 = sin(@zrot * #pi / 180)
+loop:
+  float nx = sin(@a * y) - h * cos(@b * x)
+  float ny = h * sin(@c * x) - cos(@d * y)
+  h = sin(x)
+  x = nx
+  y = ny
+  ; The view: rotations about x, y and z, the shift, then the perspective.
+  float v1 = y * c1 + h * s1
+  float v2 = h * c1 - y * s1
+  float v0 = x * c2 - v2 * s2
+  v2 = x * s2 + v2 * c2 + @shiftz
+  float u0 = v0 * c3 + v1 * s3 + real(@shift)
+  float u1 = v1 * c3 - v0 * s3 + imag(@shift)
+  if @eye == 0
+    z = (u0, u1)
+  elseif @eye - v2 >= 0
+    z = (1e9, 1e9)
+  else
+    z = (u0 * @eye / (@eye - v2), u1 * @eye / (@eye - v2))
+  endif
+bailout:
+  abs(x) + abs(y) + abs(h) < 1e10
+default:
+  title = "Pickover 3D"
+  center = (0, 0)
+  magn = 0.56
+  maxiter = 1000
+  float param a
+    caption = "a"
+    default = 2.24
+  endparam
+  float param b
+    caption = "b"
+    default = 0.43
+  endparam
+  float param c
+    caption = "c"
+    default = -0.65
+  endparam
+  float param d
+    caption = "d"
+    default = -2.43
+  endparam
+  float param xrot
+    caption = "Rotation x"
+    default = 60
+    hint = "Rotation of the view about the x axis, in degrees (applied first)."
+  endparam
+  float param yrot
+    caption = "Rotation y"
+    default = 30
+    hint = "Rotation of the view about the y axis, in degrees."
+  endparam
+  float param zrot
+    caption = "Rotation z"
+    default = 0
+    hint = "Rotation of the view about the z axis, in degrees (applied last)."
+  endparam
+  complex param shift
+    caption = "Shift"
+    default = (0, 0)
+    hint = "Moves the rotated points in the plane."
+  endparam
+  float param shiftz
+    caption = "Shift in depth"
+    default = 0
+    hint = "Moves the rotated points along the viewing direction (matters with a perspective)."
+  endparam
+  float param eye
+    caption = "Eye"
+    default = 0
+    hint = "Depth of the eye for a perspective view (negative, in front of the points); 0: parallel view."
+  endparam
+}
+
+Kamtorus {
+; Kolmogorov–Arnold–Moser tori: r' = r·cos a − (s − r²)·sin a, s' = r·sin a + (s − r²)·cos a.
+; Every orbit starts at (o/3, o/3) with o a multiple of the step up to the stop, picked by the
+; start point's real part; z = o gives the third dimension of the view.
+init:
+  float st = @step
+  if st <= 0
+    st = 0.01
+  endif
+  float o = (floor(real(#pixel) / st) + 1) * st
+  float x = o / 3
+  float y = o / 3
+  float h = o
+  float sa = sin(@angle)
+  float ca = cos(@angle)
+  int t = 0
+  float c1 = cos(@xrot * #pi / 180)
+  float s1 = sin(@xrot * #pi / 180)
+  float c2 = cos(@yrot * #pi / 180)
+  float s2 = sin(@yrot * #pi / 180)
+  float c3 = cos(@zrot * #pi / 180)
+  float s3 = sin(@zrot * #pi / 180)
+loop:
+  t = t + 1
+  float srr = y - x * x
+  y = x * sa + srr * ca
+  x = x * ca - srr * sa
+  ; The view: rotations about x, y and z, the shift, then the perspective.
+  float v1 = y * c1 + h * s1
+  float v2 = h * c1 - y * s1
+  float v0 = x * c2 - v2 * s2
+  v2 = x * s2 + v2 * c2 + @shiftz
+  float u0 = v0 * c3 + v1 * s3 + real(@shift)
+  float u1 = v1 * c3 - v0 * s3 + imag(@shift)
+  if @eye == 0
+    z = (u0, u1)
+  elseif @eye - v2 >= 0
+    z = (1e9, 1e9)
+  else
+    z = (u0 * @eye / (@eye - v2), u1 * @eye / (@eye - v2))
+  endif
+bailout:
+  t <= @points && o <= @stop && abs(x) + abs(y) < 1e10
+default:
+  title = "Kamtorus"
+  center = (0, 0)
+  magn = 2
+  maxiter = 151
+  float param angle
+    caption = "Angle"
+    default = 1.3
+    hint = "The rotation angle a, in radians."
+  endparam
+  float param step
+    caption = "Step"
+    default = 0.05
+    hint = "Distance between the orbits' starts."
+  endparam
+  float param stop
+    caption = "Stop"
+    default = 1.5
+    hint = "The largest start value o."
+  endparam
+  int param points
+    caption = "Points per orbit"
+    default = 150
+  endparam
+  float param xrot
+    caption = "Rotation x"
+    default = 0
+    hint = "Rotation of the view about the x axis, in degrees (applied first)."
+  endparam
+  float param yrot
+    caption = "Rotation y"
+    default = 0
+    hint = "Rotation of the view about the y axis, in degrees."
+  endparam
+  float param zrot
+    caption = "Rotation z"
+    default = 0
+    hint = "Rotation of the view about the z axis, in degrees (applied last)."
+  endparam
+  complex param shift
+    caption = "Shift"
+    default = (0, 0)
+    hint = "Moves the rotated points in the plane."
+  endparam
+  float param shiftz
+    caption = "Shift in depth"
+    default = 0
+    hint = "Moves the rotated points along the viewing direction (matters with a perspective)."
+  endparam
+  float param eye
+    caption = "Eye"
+    default = 0
+    hint = "Depth of the eye for a perspective view (negative, in front of the points); 0: parallel view."
+  endparam
+}
+
+Icon3D {
+; Symmetric icons (Field and Golubitsky) with |z|² of the step before as third dimension, seen
+; through a 3D view.
+init:
+  z = #pixel
+  float x = real(z)
+  float y = imag(z)
+  float h = 0
+  float c1 = cos(@xrot * #pi / 180)
+  float s1 = sin(@xrot * #pi / 180)
+  float c2 = cos(@yrot * #pi / 180)
+  float s2 = sin(@yrot * #pi / 180)
+  float c3 = cos(@zrot * #pi / 180)
+  float s3 = sin(@zrot * #pi / 180)
+loop:
+  float zz = x * x + y * y
+  complex q = (x, y)
+  complex w = q^(@degree - 1)
+  float p = @lambda + @alpha * zz + @beta * real(q * w)
+  float nx = p * x + @gamma * real(w) - @omega * y
+  y = p * y - @gamma * imag(w) + @omega * x
+  x = nx
+  h = zz
+  ; The view: rotations about x, y and z, the shift, then the perspective.
+  float v1 = y * c1 + h * s1
+  float v2 = h * c1 - y * s1
+  float v0 = x * c2 - v2 * s2
+  v2 = x * s2 + v2 * c2 + @shiftz
+  float u0 = v0 * c3 + v1 * s3 + real(@shift)
+  float u1 = v1 * c3 - v0 * s3 + imag(@shift)
+  if @eye == 0
+    z = (u0, u1)
+  elseif @eye - v2 >= 0
+    z = (1e9, 1e9)
+  else
+    z = (u0 * @eye / (@eye - v2), u1 * @eye / (@eye - v2))
+  endif
+bailout:
+  abs(x) + abs(y) < 1e10
+default:
+  title = "Symmetric icon 3D"
+  center = (0, 0)
+  magn = 1
+  maxiter = 1000
+  float param lambda
+    caption = "λ"
+    default = -2.34
+  endparam
+  float param alpha
+    caption = "α"
+    default = 2.0
+  endparam
+  float param beta
+    caption = "β"
+    default = 0.2
+  endparam
+  float param gamma
+    caption = "γ"
+    default = 0.1
+  endparam
+  float param omega
+    caption = "ω"
+    default = 0
+    hint = "Rotation: icons with a twist"
+  endparam
+  int param degree
+    caption = "Symmetry"
+    default = 3
+    min = 2
+    hint = "The order of the rotational symmetry"
+  endparam
+  float param xrot
+    caption = "Rotation x"
+    default = 60
+    hint = "Rotation of the view about the x axis, in degrees (applied first)."
+  endparam
+  float param yrot
+    caption = "Rotation y"
+    default = 30
+    hint = "Rotation of the view about the y axis, in degrees."
+  endparam
+  float param zrot
+    caption = "Rotation z"
+    default = 0
+    hint = "Rotation of the view about the z axis, in degrees (applied last)."
+  endparam
+  complex param shift
+    caption = "Shift"
+    default = (0, 0)
+    hint = "Moves the rotated points in the plane."
+  endparam
+  float param shiftz
+    caption = "Shift in depth"
+    default = 0
+    hint = "Moves the rotated points along the viewing direction (matters with a perspective)."
+  endparam
+  float param eye
+    caption = "Eye"
+    default = 0
+    hint = "Depth of the eye for a perspective view (negative, in front of the points); 0: parallel view."
+  endparam
+}
+
+InverseJulia {
+; The Julia set of z² + c by inverse iteration: z' = ±sqrt(z − c) with a random sign; the
+; orbit gathers on the set's boundary.
+init:
+  z = #pixel
+loop:
+  z = sqrt(z - @c)
+  if real(#random) < 0.5
+    z = -z
+  endif
+bailout:
+  |z| < 1e10
+default:
+  title = "Inverse Julia"
+  center = (0, 0)
+  magn = 1
+  maxiter = 1000
+  complex param c
+    caption = "c"
+    default = (-0.11, 0.6557)
+    hint = "The constant of the Julia set."
+  endparam
+}
+
+MandelCloud {
+; Orbits of z² + c with c = z₀ the start point until |z|² passes 2: a cloud of Mandelbrot
+; orbits. The start points can snap to a grid.
+init:
+  complex p = #pixel
+  if real(@step) != 0 && imag(@step) != 0
+    p = ((floor((real(p) - real(@origin)) / real(@step)) + 0.5) * real(@step) + real(@origin), (floor((imag(p) - imag(@origin)) / imag(@step)) + 0.5) * imag(@step) + imag(@origin))
+  endif
+  z = p
+  complex c = p
+  bool stop = false
+loop:
+  if |z| > 2
+    stop = true
+  else
+    z = sqr(z) + c
+  endif
+bailout:
+  stop == false
+default:
+  title = "Mandelbrot cloud"
+  center = (-0.5, 0)
+  magn = 1
+  maxiter = 50
+  complex param origin
+    caption = "Grid origin"
+    default = (0, 0)
+    hint = "A corner of the grid of start points."
+  endparam
+  complex param step
+    caption = "Grid step"
+    default = (0, 0)
+    hint = "Spacing of the grid of start points in x and y; (0, 0): no grid, every start point."
+  endparam
+}
+
+Dynamic {
+; A planar flow: y' = y + dt·sin(x + a·fn1(b·x)), x' = x − dt·sin(y + a·fn1(b·y)); with
+; Euler steps the new y is used for x. The start points can snap to a grid.
+init:
+  complex p = #pixel
+  if real(@step) != 0 && imag(@step) != 0
+    p = ((floor((real(p) - real(@origin)) / real(@step)) + 0.5) * real(@step) + real(@origin), (floor((imag(p) - imag(@origin)) / imag(@step)) + 0.5) * imag(@step) + imag(@origin))
+  endif
+  float x = real(p)
+  float y = imag(p)
+  z = p
+  float dt = abs(@dt)
+  if dt == 0
+    dt = 0.01
+  endif
+loop:
+  float ny = y + dt * sin(x + @a * real(@fn1(@b * x)))
+  if @euler
+    y = ny
+  endif
+  float nx = x - dt * sin(y + @a * real(@fn1(@b * y)))
+  x = nx
+  y = ny
+  z = (x, y)
+bailout:
+  |z| < 1e10
+default:
+  title = "Dynamic system"
+  center = (0, 0)
+  magn = 0.075
+  maxiter = 1000
+  float param dt
+    caption = "Step dt"
+    default = 0.1
+    hint = "Time step."
+  endparam
+  bool param euler
+    caption = "Euler steps"
+    default = false
+    hint = "Use the new y when stepping x."
+  endparam
+  float param a
+    caption = "a"
+    default = 1
+  endparam
+  float param b
+    caption = "b"
+    default = 3
+  endparam
+  func fn1
+    caption = "Function"
+    default = sin()
+  endfunc
+  complex param origin
+    caption = "Grid origin"
+    default = (0, 0)
+    hint = "A corner of the grid of start points."
+  endparam
+  complex param step
+    caption = "Grid step"
+    default = (0, 0)
+    hint = "Spacing of the grid of start points in x and y; (0, 0): no grid, every start point."
+  endparam
+}
+
+Bifurcation {
+; Bifurcation diagrams: the rate r is the start point's real part, the population p starts at
+; the seed; the plotted point is (r, p). Models (P the next p): 0 Verhulst P = p + r·f(p)·(1 − f(p)),
+; 1 lambda P = r·f(p)·(1 − f(p)), 2 P = p + r·f(πp), 3 P = r·f(πp), 4 Stewart P = r·f(p)² − 1,
+; 5 May P = r·p / (1 + p)^β; f is fn1. Set the layer's warm-up to the filter cycles. The
+; stretch scales p on screen.
+init:
+  float r = real(#pixel)
+  float x = @seed
+  z = (r, x * @stretch)
+loop:
+  float f = 0
+  if @model == 0
+    f = real(@fn1((x, 0)))
+    x = x + r * f * (1 - f)
+  elseif @model == 1
+    f = real(@fn1((x, 0)))
+    x = r * f * (1 - f)
+  elseif @model == 2
+    x = x + r * real(@fn1((x * #pi, 0)))
+  elseif @model == 3
+    x = r * real(@fn1((x * #pi, 0)))
+  elseif @model == 4
+    f = real(@fn1((x, 0)))
+    x = r * f * f - 1
+  else
+    x = r * x / (1 + x)^@beta
+  endif
+  z = (r, x * @stretch)
+bailout:
+  abs(x) <= 100000
+default:
+  title = "Bifurcation"
+  center = (2.45, 0.67)
+  magn = 2.2
+  maxiter = 2000
+  int param model
+    caption = "Model"
+    default = 0
+    enum = "Verhulst" "Lambda" "p + r·f(πp)" "r·f(πp)" "Stewart" "May"
+    hint = "The population model."
+  endparam
+  float param seed
+    caption = "Seed population"
+    default = 0.66
+    hint = "The population every rate starts with."
+  endparam
+  int param beta
+    caption = "β (May)"
+    default = 5
+    min = 2
+    hint = "The power of the May model's denominator."
+  endparam
+  float param stretch
+    caption = "Stretch"
+    default = 1
+    hint = "Scales the population axis on screen."
+  endparam
+  func fn1
+    caption = "Function"
+    default = ident()
+  endfunc
+}

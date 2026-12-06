@@ -118,8 +118,10 @@ impl Gen<'_> {
                 match self.prog.params[*i].ty {
                     Ty::Bool => format!("(P.p[{k}].x != 0.0)"),
                     Ty::Int => format!("i32(P.p[{k}].x)"),
-                    Ty::Real => format!("s_c(P.p[{k}].x)"),
-                    Ty::Complex => format!("c_f(P.p[{k}].x, P.p[{k}].y)"),
+                    // High parts in x, y and low parts in z, w: double-float shaders keep the
+                    // full value.
+                    Ty::Real => format!("s_cc(P.p[{k}].x, P.p[{k}].z)"),
+                    Ty::Complex => format!("Cx(s_cc(P.p[{k}].x, P.p[{k}].z), s_cc(P.p[{k}].y, P.p[{k}].w))"),
                     Ty::Color => format!("P.p[{k}]"),
                 }
             }
@@ -489,7 +491,8 @@ pub fn layer_images(lp: &LayerPlan) -> Vec<&ParamValue> {
         .collect()
 }
 
-/// Parameter values of a layer as `P` entries.
+/// Parameter values of a layer as `P` entries: colors as RGBA, other values as the high parts
+/// of (re, im) followed by their low parts.
 pub fn param_values(lp: &LayerPlan) -> Vec<[f32; 4]> {
     let mut p = vec![[0.0f32; 4]; MAX_PARAMS];
     let mut k = 0;
@@ -500,7 +503,9 @@ pub fn param_values(lp: &LayerPlan) -> Vec<[f32; 4]> {
                     ParamValue::Color(c) => c.map(|x| x as f32),
                     v => {
                         let c = v.as_complex();
-                        [c[0] as f32, c[1] as f32, 0.0, 0.0]
+                        let (x, y) = (c[0] as f32, c[1] as f32);
+                        let lo = |v: f64, h: f32| if h.is_finite() { (v - h as f64) as f32 } else { 0.0 };
+                        [x, y, lo(c[0], x), lo(c[1], y)]
                     }
                 };
             }

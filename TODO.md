@@ -286,10 +286,16 @@ Open points of the earlier stages (their notes below stay for the details).
 - [x] FractInt types: icons, latoocarfian, martin, chip, quadruptwo, threeply, hopalong,
       gingerbreadman as attractor density layers; cellular as a formula with a global
       section. FractInt's own `.par` files: unavailable types 108 → 48 of 216 images.
+- [x] FractInt import gaps: IFS and L-systems from `.par`, bifurcation types, inverse Julia,
+      Mandelbrot cloud, dynamic, popcorn, Hénon, kamtorus, 3D orbit types (lorenz, rossler3d,
+      pickover, icons3d with FractInt's view), 20 more escape-time types (quat, hypercomplex,
+      escher_julia, mandelbrotmix4, frothybasin, …), 4:3 screen with stretched views
+      (`LinearMap`), `params=` defaults, center-mag rotation sign, double-float parameters on
+      the GPU. All 216 images of FractInt's own `.par` files open; not supported: ant,
+      diffusion, plasma, julibrot, ifs3d, test; stereo pairs.
 - Open: class libraries that are not in the database (`JLB_SwitchCombo`, …), the ray
   tracers' huge object lists, loops that change which object a variable refers to, arrays
-  over 4096 elements outside global sections, global arrays sized with `setLength`;
-  FractInt's IFS (from `.par`), bifurcation, inverse Julia and 3D orbit types.
+  over 4096 elements outside global sections, global arrays sized with `setLength`.
 - [ ] Optional: Cranelift JIT for the CPU path.
 
 ## Done in stage 3 (v0.4.0)

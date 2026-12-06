@@ -77,9 +77,12 @@ RFract reads formulas in three languages:
 
 The browser's *RFract › FractInt types* group holds FractInt's escape-time fractal types
 (lambda, the fn types, phoenix, Barnsley, Man-o-war, spider, Marks, Halley, complex Newton,
-popcorn Julia, tetrate, unity, Lyapunov, the one-dimensional cellular automata of *cellular*
-and more) with FractInt's parameter layout, so `.par` files carry over; mandel, julia, magnet and newton use RFract's own formulas. Color the
-*lyapunov* type with the coloring *Value of z*.
+popcorn Julia, tetrate, unity, Lyapunov, the one-dimensional cellular automata of *cellular*,
+quaternion and hypercomplex sets, Volterra–Lotka, Escher Julia, MandelbrotMix4, frothy basins
+and more) with FractInt's parameter layout, so `.par` files carry over; mandel, julia, magnet
+and newton use RFract's own formulas. Color *lyapunov*, *circle*, *complexbasin*,
+*escher_julia* and *frothybasin* with the coloring *Value of z*: these types compute the
+palette position themselves.
 
 ### Your formula folders
 

@@ -4,6 +4,22 @@ User-visible changes per version. Versions are MAJOR.FEATURE.FIX (see AGENT.md).
 
 ## [Unreleased]
 
+- FractInt `.par` import covers almost all types: IFS and L-system images read their `.ifs`/`.l`
+  file, the bifurcation types, inverse Julia, Mandelbrot cloud, dynamic systems, popcorn, Hénon
+  and kamtorus become density layers, and the 3D orbit types (lorenz, rossler3d, pickover,
+  icons3d) keep FractInt's viewing angles and perspective.
+- New FractInt types: mandel4, julia4, manzzpwr, julzzpwr, manfn+exp, julfn+exp, sierpinski,
+  tim's_error, circle, complexbasin, cmplxmarksmand, cmplxmarksjul, volterra-lotka,
+  escher_julia, mandelbrotmix4, dividebrot5, quat, quatjul, hypercomplex, hypercomplexj,
+  frothybasin.
+- New attractors: Hénon, Lorenz 3D, Rössler 3D, Pickover 3D, Kamtorus, symmetric icon 3D,
+  inverse Julia, Mandelbrot cloud, dynamic system, bifurcation.
+- New transformation *Linear map*; `.par` views with corners that are not 4:3 are stretched
+  like on FractInt's screen.
+- Fixed: `.par` views given with `center-mag=` and a rotation turned the wrong way.
+- Fixed: `.par` images without `params=` lost the type's default parameters.
+- Fixed: formula parameters on the GPU had single precision in deep (double-float) views.
+
 ## [1.3.3] - 2026-12-03
 
 - Section headers in the panels are easier to see: a full-width bar with a bold, larger title;

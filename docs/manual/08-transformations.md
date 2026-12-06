@@ -9,6 +9,7 @@ order (the arrows change the order, the checkbox switches one off).
 | Transformation | What it does |
 |----------------|--------------|
 | Affine | Scale, rotate, shear and move |
+| Linear map | Maps the x and y axes onto two given vectors around a center (stretched `.par` views) |
 | Mirror | Mirrors one side of a line onto the other |
 | Kaleidoscope | Repeats one wedge around a center, optionally mirrored |
 | Polar coordinates | Turns angle and logarithmic radius into x and y, or back |
